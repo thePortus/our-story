@@ -111,6 +111,27 @@ export function createDashboard({ D, trips, esc, onFilter, openPhotos, showTrip,
     const dated = F.filter((r) => r.date);
     const weekend = dated.filter((r) => r.dim.dow === 0 || r.dim.dow === 6).length;
     if (dated.length) out.push({ k: 'Weekend people', v: `${Math.round((weekend / dated.length) * 100)}%`, s: 'of these on a Saturday or Sunday' });
+    if (!filters.size) out.push(...worldFacts());
+    return out;
+  }
+
+  // Weather, sky and distance facts for everything (from the build's lookups).
+  function worldFacts() {
+    const X = D.facts || {}, out = [];
+    const T = (id) => trips.get(id);
+    const go = (id) => (T(id) ? () => showTrip(T(id)) : null);
+    const day = (id) => (T(id) ? `${T(id).title} · ${T(id).dates}` : '');
+    if (X.coldest && T(X.coldest.trip)) out.push({ k: 'Coldest day out', v: `High of ${X.coldest.f}°F`, s: day(X.coldest.trip), act: go(X.coldest.trip) });
+    if (X.hottest && T(X.hottest.trip)) out.push({ k: 'Hottest day out', v: `${X.hottest.f}°F`, s: day(X.hottest.trip), act: go(X.hottest.trip) });
+    if (X.snowiest && T(X.snowiest.trip)) out.push({ k: 'Out in the snow', v: `${X.snowiest.in}″ of snow`, s: day(X.snowiest.trip), act: go(X.snowiest.trip) });
+    if (X.wettest && T(X.wettest.trip)) out.push({ k: 'Out in the rain anyway', v: `${X.wettest.in}″ of rain`, s: day(X.wettest.trip), act: go(X.wettest.trip) });
+    if (X.sunsets) out.push({ k: 'Sunsets', v: fmt(X.sunsets), s: `photos in the last light, on ${fmt(X.sunset_days)} evenings`,
+      act: () => openPhotos(rows.filter((r) => r.p.sun === 'sunset').map((r) => r.p)) });
+    if (X.full_moons?.length) out.push({ k: 'Under a full moon', v: `${X.full_moons.length} nights`, s: 'out together when the moon was full',
+      act: () => openPhotos(rows.filter((r) => r.p.moon === 'full').map((r) => r.p)) });
+    const hols = [...new Set((X.holidays || []).map((h) => h.name.replace(/^the /, '')))];
+    if (hols.length) out.push({ k: 'Holidays together', v: `${hols.length}`, s: hols.slice(0, 4).join(', ') + (hols.length > 4 ? '…' : '') });
+    if (X.highest && T(X.highest.trip) && X.highest.m >= 200) out.push({ k: 'Highest point', v: `${Math.round(X.highest.m * 3.28084).toLocaleString()} ft`, s: T(X.highest.trip).title, act: go(X.highest.trip) });
     return out;
   }
 
@@ -160,7 +181,7 @@ export function createDashboard({ D, trips, esc, onFilter, openPhotos, showTrip,
         <div><b>${fmt(st.trips)}</b><span>trips</span></div>
         <div><b>${fmt(st.outings)}</b><span>days out near home</span></div>
         <div><b>${fmt(st.places)}</b><span>places · ${fmt(st.areas)} states & countries</span></div>
-        <div><b>${fmt(st.miles)}</b><span>miles of trips</span></div>
+        <div><b>${fmt(st.miles)}</b><span>miles of trips${!filters.size && st.miles > 1000 ? ` · ${Math.round(st.miles / 249.01)}% of the way around the Earth` : ''}</span></div>
       </div>
       ${F.length ? `<div class="see-row"><button class="see" data-see>See ${filters.size ? 'these' : 'all'} ${fmt(F.length)} photos →</button>${F.length > 1 ? '<button class="see play" data-slides title="Slideshow"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg><span>Slideshow</span></button>' : ''}</div>` : ''}
       <section class="facts">${facts(F).map((f, i) => `<button class="fact" data-fact="${i}"${f.act ? '' : ' disabled'}><span>${esc(f.k)}</span><b>${esc(f.v)}</b><small>${esc(f.s)}</small></button>`).join('')}</section>

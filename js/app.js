@@ -1,8 +1,9 @@
 import * as maplibregl from '../vendor/maplibre/maplibre-gl.mjs';
-import { makeStyle } from './mapstyle.js?v=3849b72c8d';
-import * as C from './crypto.js?v=3849b72c8d';
-import { createDashboard } from './dashboard.js?v=3849b72c8d';
-import { createSlideshow } from './slideshow.js?v=3849b72c8d';
+import { makeStyle } from './mapstyle.js?v=a633416c5b';
+import * as C from './crypto.js?v=a633416c5b';
+import { createDashboard } from './dashboard.js?v=a633416c5b';
+import { createExtras } from './extras.js?v=a633416c5b';
+import { createSlideshow } from './slideshow.js?v=a633416c5b';
 
 // ------------------------------------------------------------------ helpers
 const $ = (s, el = document) => el.querySelector(s);
@@ -164,7 +165,12 @@ function start(data) {
   $('#site-stats').textContent = [`${nTrips} ${nTrips === 1 ? 'trip' : 'trips'}`, S.local.length && `${S.local.length} days out`,
     `${places} places`, `${D.photos.length} photos`, first && `since ${first}`].filter(Boolean).join(' · ');
   $('#app').hidden = false;
+  S.x = createExtras({ D, S, esc, media, imgTag, hydrate, lightbox, showTrip, music: {
+    on: (song) => { if (song) playSong(song, { restart: true }); },
+    off: (song) => { if (song && SONG.cur === song && !S.playing) stopSong(); },
+  } });
   buildTimeline();
+  setupExtras();
   buildDrawer();
   wireUI();
   if (EDIT) setupEdit();
@@ -726,6 +732,49 @@ function wireShow(ps, m) { $('[data-show]', $('#panel'))?.addEventListener('clic
 
 const polaroid = (p) => `<button class="polaroid" data-pid="${p.id}" style="--r:${rot(p.id)}deg"><div class="ph">${imgTag(p.id)}</div>${p.video ? `<span class="v">${p.clip ? '▶ play' : 'video'}</span>` : ''}<span class="d">${p.undated ? '?' : shortDate(p.local)}</span></button>`;
 
+// ------------------------------------------------------------------ little extras (weather, sky, holidays, facts)
+const WX = (c) => c == null ? '' : c === 0 ? 'Clear' : c <= 2 ? 'Partly cloudy' : c === 3 ? 'Cloudy' : c <= 48 ? 'Foggy'
+  : c <= 57 ? 'Drizzle' : c <= 67 ? 'Rain' : c <= 77 ? 'Snow' : c <= 82 ? 'Showers' : c <= 86 ? 'Snow showers' : 'Thunderstorms';
+const WXI = (c) => c == null ? '' : c <= 1 ? '☀️' : c <= 3 ? '⛅' : c <= 48 ? '🌫️' : c <= 67 || (c >= 80 && c <= 82) ? '🌧️' : c <= 86 ? '❄️' : '⛈️';
+const ft = (m) => Math.round(m * 3.28084).toLocaleString();
+function weatherLine(t) {
+  const w = t.weather;
+  if (!w?.length) return '';
+  if (w.length === 1) return `${WXI(w[0].code)} ${WX(w[0].code)}, ${w[0].hi}°`;
+  const hi = Math.max(...w.map((d) => d.hi)), lo = Math.min(...w.map((d) => d.lo));
+  const wet = w.filter((d) => d.rain >= 0.1).length, snow = w.filter((d) => d.snow >= 0.3).length;
+  const typical = [...w].sort((a, b) => a.code - b.code)[Math.floor(w.length / 2)];
+  return `${WXI(wet || snow ? Math.max(...w.map((d) => d.code)) : typical.code)} ${lo}–${hi}°${snow ? `, snow on ${snow} ${snow === 1 ? 'day' : 'days'}` : wet ? `, rain on ${wet} ${wet === 1 ? 'day' : 'days'}` : ', dry'}`;
+}
+function setupExtras() {
+  const go = { surprise: () => { S.x.enableShake(); S.x.surprise(); }, passport: () => S.x.passport(), years: () => S.x.yearPicker(), thennow: () => S.x.thenNow() };
+  $$('#xlinks [data-x]').forEach((b) => b.addEventListener('click', () => { stopPlay(); go[b.dataset.x](); }));
+  if (!S.x.years.length) $('#xlinks [data-x="years"]').hidden = true;
+  S.x.setupSecret($('#site-title'));
+}
+function extrasChips(t) {
+  const c = (t.badges || []).map((b) => `★ ${b}`);
+  const wl = weatherLine(t);
+  if (wl) c.push(wl);
+  for (const h of t.holidays || []) c.push(`🎉 ${h.name.replace(/^the /, '')}`);
+  if (t.moon?.length) c.push('🌕 Full moon');
+  if (t.sunsets >= 3) c.push(`🌅 ${t.sunsets} sunset photos`);
+  if (t.top?.m >= 300) c.push(`⛰️ Up to ${ft(t.top.m)} ft`);
+  return c.length ? `<p class="extras">${c.map((x) => `<span>${esc(x)}</span>`).join('')}</p>` : '';
+}
+const factHtml = (t) => (t.fact?.text ? `<p class="fact-line"><b>Did you know?</b> ${esc(t.fact.text)}</p>` : '');
+function photoSky(p) {
+  const bits = [];
+  const t = S.trips.get(p.trip);
+  const d = t?.weather?.find((w) => w.d === p.local.slice(0, 10));
+  if (d && !p.undated) bits.push(`${WXI(d.code)} ${d.hi}°`);
+  if (p.sun === 'sunset') bits.push('🌅 sunset');
+  if (p.sun === 'sunrise') bits.push('🌄 sunrise');
+  if (p.moon === 'full') bits.push('🌕 full moon');
+  if (p.elev_m >= 300) bits.push(`⛰️ ${ft(p.elev_m)} ft`);
+  return bits.join(' · ');
+}
+
 function showTrip(t, { fly = true } = {}) {
   setActiveChip(null);
   S.current = S.seqIdx.get(t.id) ?? -1;
@@ -744,7 +793,9 @@ function showTrip(t, { fly = true } = {}) {
         <h2>${esc(t.title)}</h2>
         ${t.subtitle ? `<p class="sub">${esc(t.subtitle)}</p>` : ''}
         <p class="places">${t.places.map(esc).join(' · ')}</p>
+        ${extrasChips(t)}
         ${t.note ? `<p class="note">${esc(t.note)}</p>` : ''}
+        ${factHtml(t)}
         ${showBtn(t.ps.length)}
       </div>
       ${EDIT ? tripEditBox(t) : ''}
@@ -820,7 +871,7 @@ function renderLB() {
   const t = S.trips.get(p.trip);
   const where = p.place ? `${esc(p.place)}${p.approx ? ' <span title="Placed from the timeline or a nearby photo">(approx.)</span>' : ''}` : 'somewhere';
   $('#lb-cap').innerHTML = `${p.caption ? `<div class="cap">${esc(p.caption)}</div>` : ''}
-    <div class="meta">${p.undated ? 'date unknown' : longDate(p.local)} · ${where}${t ? ` · <a data-lbtrip="${t.id}">${esc(t.title)}</a>` : ''} · ${LB.i + 1} / ${LB.list.length}</div>
+    <div class="meta">${p.undated ? 'date unknown' : longDate(p.local)} · ${where}${photoSky(p) ? ` · ${esc(photoSky(p))}` : ''}${t ? ` · <a data-lbtrip="${t.id}">${esc(t.title)}</a>` : ''} · ${LB.i + 1} / ${LB.list.length}</div>
     ${EDIT ? `<div class="edit-row"><code>${esc(p.name)}</code><button data-act="place">Place on map</button><button data-act="skip">Skip</button>${t ? '<button data-act="cover">Use as cover</button>' : ''}${p.video && !p.clip ? '<button data-act="play">Make playable</button>' : ''}</div>` : ''}`;
   $('[data-lbtrip]', $('#lb-cap'))?.addEventListener('click', () => { closeLightbox(); showTrip(t); });
   $$('[data-act]', $('#lb-cap')).forEach((b) => b.addEventListener('click', () => editAction(b.dataset.act, p, t)));
@@ -938,6 +989,7 @@ function buildTimeline() {
   const tip = document.createElement('div');
   tip.className = 'tip'; tip.hidden = true; tip.style.position = 'fixed';
   document.body.append(tip);
+  S.x?.markTimeline($('#track'), S.seq, tip);
   $$('.tick').forEach((b) => {
     const t = S.seq[+b.dataset.i];
     b.addEventListener('click', () => { stopPlay(); showTrip(t); });
@@ -1139,7 +1191,9 @@ function showPostcard(t) {
   const pc = $('#postcard');
   const ps = t.ps.length ? [S.photos.get(t.cover) || t.ps[0], ...t.ps.filter((p) => p.id !== t.cover)].slice(0, 3) : [];
   const stamp = t.upcoming ? 'SOON' : t.region === 'home' ? esc((D.site.home_label || 'HOME').toUpperCase()).replace(' ', '<br>') : 'AWAY';
-  pc.innerHTML = `<div class="stamp">${stamp}</div><p class="eyebrow">${esc(t.dates)}</p><h2>${esc(t.title)}</h2>
+  const wl = weatherLine(t), hol = t.holidays?.[0]?.name;
+  pc.innerHTML = `<div class="stamp">${stamp}</div><p class="eyebrow">${esc(t.dates)}${wl ? ` · ${esc(wl)}` : ''}</p><h2>${esc(t.title)}</h2>
+    ${hol ? `<p class="pc-hol">🎉 ${esc(hol.replace(/^the /, 'The '))}</p>` : ''}
     ${t.note ? `<p class="note">${esc(t.note)}</p>` : ''}
     ${ps.length ? `<div class="fan">${ps.map((p, k) => `<div style="--r:${[-4, 2, 5][k]}deg">${imgTag(p.id)}</div>`).join('')}${t.ps.length > 3 ? `<span class="more">+${t.ps.length - 3} more</span>` : ''}</div>` : ''}`;
   pc.hidden = false;
@@ -1213,6 +1267,7 @@ function wireUI() {
   window.addEventListener('hashchange', () => { stopPlay(); $('#postcard').hidden = true; routeFromHash(false); });
   document.addEventListener('keydown', (e) => {
     if (e.target.closest('input, textarea')) return;
+    if (S.x?.isOpen) return;
     const lb = !$('#lightbox').hidden;
     if (e.key === 'Escape') {
       if (S.placing) return cancelPlacing();
@@ -1234,6 +1289,7 @@ function wireUI() {
     else if (e.key === 'n') $('#btn-dash').click();
     else if (e.key === 'm' && !$('#btn-music').hidden) $('#btn-music').click();
     else if (e.key === 't') $('#btn-list').click();
+    else if (e.key === 's') { stopPlay(); S.x.surprise(); }
     else if (e.key === 'ArrowRight' && S.current < S.seq.length - 1) { stopPlay(); showTrip(S.seq[S.current + 1]); }
     else if (e.key === 'ArrowLeft' && S.current > 0) { stopPlay(); showTrip(S.seq[S.current - 1]); }
   });
