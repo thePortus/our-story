@@ -1,0 +1,14 @@
+{
+ "v": 1,
+ "encrypted": true,
+ "lock_title": "A little map",
+ "lock_hint": "",
+ "kdf": {
+  "name": "PBKDF2",
+  "hash": "SHA-256",
+  "iterations": 600000,
+  "salt": "bba6e32379264276ffcedea34238e28d"
+ },
+ "check": "SFRNJ+73ItOh4TJfH8dqN0jZwQLST46PBoU9kxNKxCO3rYw=",
+ "data": "data.bin"
+}
