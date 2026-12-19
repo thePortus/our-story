@@ -1,9 +1,10 @@
 import * as maplibregl from '../vendor/maplibre/maplibre-gl.mjs';
-import { makeStyle } from './mapstyle.js?v=a633416c5b';
-import * as C from './crypto.js?v=a633416c5b';
-import { createDashboard } from './dashboard.js?v=a633416c5b';
-import { createExtras } from './extras.js?v=a633416c5b';
-import { createSlideshow } from './slideshow.js?v=a633416c5b';
+import { makeStyle } from './mapstyle.js?v=9733abb9c0';
+import * as C from './crypto.js?v=9733abb9c0';
+import { createDashboard } from './dashboard.js?v=9733abb9c0';
+import { createExtras } from './extras.js?v=9733abb9c0';
+import { createRelive, stopsFor } from './relive.js?v=9733abb9c0';
+import { createSlideshow } from './slideshow.js?v=9733abb9c0';
 
 // ------------------------------------------------------------------ helpers
 const $ = (s, el = document) => el.querySelector(s);
@@ -527,6 +528,9 @@ function onMapLoad() {
   map.on('moveend', schedule);
   map.on('sourcedata', (e) => { if (e.sourceId === 'photos') schedule(); });
   map.on('click', onMapClick);
+  S.relive = createRelive({ map, esc, media, fc, line, greatCircle, isMobile, reduceMotion,
+    music: { on: (song) => { if (song) playSong(song, { restart: true }); }, off: (song) => { if (song && SONG.cur === song && !S.playing) stopSong(); } },
+    onClose: (t) => { if (t) showTrip(t, { fly: false }); } });
   const zoomClass = () => $('#map').classList.toggle('far', map.getZoom() < 4.5);
   map.on('zoom', zoomClass); zoomClass();
   window.addEventListener('resize', schedule);
@@ -727,6 +731,19 @@ function slideshow(ps, m = {}) {
   if (!$('#lightbox').hidden) closeLightbox();
   S.show.open(list, m);
 }
+// "Relive the day" / "Relive the trip": only when the photos were taken in at least two different spots.
+function reliveBtn(t) {
+  if (!t.ps?.length || t.upcoming || stopsFor(t).length < 2) return '';
+  const days = new Set(t.ps.filter((p) => !p.undated).map((p) => p.local.slice(0, 10))).size;
+  return `<button class="btn-show btn-relive" data-relive><svg viewBox="0 0 24 24"><path d="M12 22s-7-6.3-7-12a7 7 0 0 1 14 0c0 5.7-7 12-7 12z"/></svg>Relive the ${days > 1 ? 'trip' : 'day'}</button>`;
+}
+function startRelive(t) {
+  stopPlay();
+  closePanel();
+  setRoute(null);
+  $('#drawer').hidden = true;
+  S.relive?.open(t, { song: t.song ? songFor(t.song) : null });
+}
 const showBtn = (n) => (n > 1 ? `<button class="btn-show" data-show><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>Slideshow</button>` : '');
 function wireShow(ps, m) { $('[data-show]', $('#panel'))?.addEventListener('click', () => slideshow(ps, m)); }
 
@@ -796,12 +813,13 @@ function showTrip(t, { fly = true } = {}) {
         ${extrasChips(t)}
         ${t.note ? `<p class="note">${esc(t.note)}</p>` : ''}
         ${factHtml(t)}
-        ${showBtn(t.ps.length)}
+        <div class="panel-btns">${showBtn(t.ps.length)}${reliveBtn(t)}</div>
       </div>
       ${EDIT ? tripEditBox(t) : ''}
       <div class="gallery">${t.ps.map(polaroid).join('')}</div>
       ${navHtml(t)}`);
     $$('.polaroid', $('#panel')).forEach((b, k) => b.addEventListener('click', () => lightbox(t.ps, k)));
+    $('[data-relive]', $('#panel'))?.addEventListener('click', () => startRelive(t));
     wireShow(t.ps, { title: t.title, eyebrow: t.dates, sub: t.places.slice(0, 3).join(' · '), song: songFor(t.song) });
   }
   wirePanelNav();
@@ -1267,7 +1285,7 @@ function wireUI() {
   window.addEventListener('hashchange', () => { stopPlay(); $('#postcard').hidden = true; routeFromHash(false); });
   document.addEventListener('keydown', (e) => {
     if (e.target.closest('input, textarea')) return;
-    if (S.x?.isOpen) return;
+    if (S.x?.isOpen || S.relive?.isOpen) return;
     const lb = !$('#lightbox').hidden;
     if (e.key === 'Escape') {
       if (S.placing) return cancelPlacing();
