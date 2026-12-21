@@ -271,6 +271,24 @@ h1, h2, h3 { font-family: var(--serif); font-variation-settings: 'SOFT' 100; fon
 .welcome .acts button { border: 0; border-radius: 999px; padding: 10px 18px; font-weight: 500; }
 .welcome .go { background: var(--rose); color: #fff; }
 .welcome .later { background: rgba(60,40,20,.07); }
+/* with a photo: us on one side, melting through a warm blurred copy of the same picture into the paper */
+.w-glow, .w-photo { display: none; }
+.welcome.with-photo { --pw: min(75vh, 58vw); background: var(--paper); backdrop-filter: none; overflow: hidden;
+  grid-template-columns: calc(var(--pw) - 40px) minmax(0, 1fr); padding: 0; }
+.with-photo .w-glow, .with-photo .w-photo { display: block; position: absolute; pointer-events: none; opacity: 0; transition: opacity 1.6s ease; }
+.with-photo .w-glow { inset: -80px; background: center top / cover no-repeat; filter: blur(60px) saturate(1.35) brightness(1.18); }
+.with-photo .w-glow::after { content: ''; position: absolute; inset: 0; background: linear-gradient(100deg, rgba(255, 205, 160, .35), rgba(255, 226, 190, .72) 55%, rgba(251, 243, 228, .8)); }
+.with-photo .w-photo { top: 0; bottom: 0; left: 0; width: var(--pw); background: center top / cover no-repeat; filter: sepia(.1) saturate(.95);
+  -webkit-mask-image: linear-gradient(to right, #000 74%, transparent); mask-image: linear-gradient(to right, #000 74%, transparent); }
+.with-photo.lit .w-glow { opacity: .9; } .with-photo.lit .w-photo { opacity: .94; }
+.with-photo .letter { grid-column: 2; width: min(480px, calc(100% - 40px)); background: rgba(255, 251, 243, .84); backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px); box-shadow: 0 20px 60px rgba(110, 60, 30, .22); z-index: 1; }
+@media (max-width: 720px), (max-aspect-ratio: 1/1) {
+  .welcome.with-photo { grid-template-columns: 1fr; align-items: end; padding: 0 14px 18px; }
+  .with-photo .w-photo { width: 100%; bottom: auto; height: min(133.4vw, 78vh);
+    -webkit-mask-image: linear-gradient(to bottom, #000 60%, transparent); mask-image: linear-gradient(to bottom, #000 60%, transparent); }
+  .with-photo .letter { grid-column: 1; width: min(560px, 100%); max-height: 58vh; }
+}
 @keyframes letterIn { from { opacity: 0; transform: translateY(30px) rotate(-3deg) scale(.96); } }
 @keyframes fadeIn { from { opacity: 0; } }
 .note-link { margin-top: 6px; padding: 0; border: 0; background: none; font: 20px/1 var(--hand); color: var(--rose-deep); }

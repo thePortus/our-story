@@ -1,10 +1,10 @@
 import * as maplibregl from '../vendor/maplibre/maplibre-gl.mjs';
-import { makeStyle } from './mapstyle.js?v=9733abb9c0';
-import * as C from './crypto.js?v=9733abb9c0';
-import { createDashboard } from './dashboard.js?v=9733abb9c0';
-import { createExtras } from './extras.js?v=9733abb9c0';
-import { createRelive, stopsFor } from './relive.js?v=9733abb9c0';
-import { createSlideshow } from './slideshow.js?v=9733abb9c0';
+import { makeStyle } from './mapstyle.js?v=58be060b74';
+import * as C from './crypto.js?v=58be060b74';
+import { createDashboard } from './dashboard.js?v=58be060b74';
+import { createExtras } from './extras.js?v=58be060b74';
+import { createRelive, stopsFor } from './relive.js?v=58be060b74';
+import { createSlideshow } from './slideshow.js?v=58be060b74';
 
 // ------------------------------------------------------------------ helpers
 const $ = (s, el = document) => el.querySelector(s);
@@ -202,13 +202,22 @@ function showWelcome(force) {
   $('#welcome .letter').innerHTML = `${w.title ? `<h2 id="welcome-title">${esc(w.title)}</h2>` : ''}<div class="msg">${paras}</div>
     ${w.signature ? `<p class="sig">${esc(w.signature)}</p>` : ''}
     <div class="acts"><button class="go">${esc(w.button || 'Show me our story')}</button><button class="later">Let me look around</button></div>`;
-  $('#welcome').hidden = false;
+  const bg = $('#welcome');
+  if (w.photo) {
+    bg.classList.add('with-photo');
+    fileUrl('m/welcome.webp', 'm/welcome.bin', 'image/webp').then(async (u) => {
+      const im = new Image(); im.src = u; await im.decode();
+      $('.w-glow', bg).style.backgroundImage = $('.w-photo', bg).style.backgroundImage = `url("${u}")`;
+      bg.classList.add('lit');
+    }).catch(() => bg.classList.remove('with-photo')); // no picture: the plain note still works
+  }
+  bg.hidden = false;
   // Her song fades in with the note, plays through once, then rests (unless the story takes over).
   playSong(D.site.music?.welcome, { loop: false, ms: 5000, restart: true });
   const done = (play) => {
     localStorage.setItem(welcomeKey(), '1');
     $('#welcome').hidden = true;
-    if (play) { const go = () => (S.ready ? startPlay() : setTimeout(go, 200)); go(); } else if (!force) showOnThisDay();
+    if (play) { const go = () => (S.ready ? startPlay(true) : setTimeout(go, 200)); go(); } else if (!force) showOnThisDay();
   };
   $('#welcome .go').onclick = () => done(true);
   $('#welcome .later').onclick = () => done(false);
@@ -1053,13 +1062,13 @@ function km(a, b) {
   return 2 * R * Math.asin(Math.sqrt(h));
 }
 
-async function startPlay() {
+async function startPlay(fromStart = false) {
   if (!S.seq.length || !S.ready) return;
-  try { await playLoop(); } catch (e) { console.error(e); stopPlay(); }
+  try { await playLoop(fromStart); } catch (e) { console.error(e); stopPlay(); }
 }
 
-async function playLoop() {
-  const from = S.shown; // what's on screen now: the story starts here
+async function playLoop(fromStart) {
+  const from = S.shown; // what's on screen now: the story starts here (the welcome note always starts at the beginning)
   closeLightbox();
   $('#drawer').hidden = true;
   closePanel();
@@ -1069,7 +1078,8 @@ async function playLoop() {
   document.body.classList.add('playing');
   const L = storyList();
   let i = L.indexOf(from);
-  if (i < 0 || i >= L.length - 1) i = S.current >= 0 && S.current < S.seq.length - 1 ? Math.max(0, L.indexOf(S.seq[S.current])) : 0;
+  if (fromStart) i = 0;
+  else if (i < 0 || i >= L.length - 1) i = S.current >= 0 && S.current < S.seq.length - 1 ? Math.max(0, L.indexOf(S.seq[S.current])) : 0;
   let prev = null;
   if (i === 0) { // open wide, then dive in
     map.flyTo({ center: L[0].center, zoom: 3.2, duration: reduceMotion ? 0 : 1600, padding: pad() });
@@ -1078,7 +1088,7 @@ async function playLoop() {
   for (; i < L.length; i++) {
     if (tok !== S.playToken) return;
     const t = L[i];
-    const quick = t.kind === 'local';
+    const quick = t.kind === 'local' && t.id !== D.site.story_start;
     const picks = montagePicks(t, quick ? 4 : 8);
     picks.forEach((p) => media(p.id, 'd').catch(() => {})); // load while we fly there
     S.current = S.seqIdx.get(t.id) ?? S.current; updateTimeline(); setRoute(t, !t.track); setHash({ trip: t.id });
@@ -1123,11 +1133,15 @@ function stopPlay() {
 }
 
 // ------------------------------------------------------------------ what the story includes
-// Trips only (default), or trips and the days near home, in date order.
+// Trips and the days near home (default), or trips only, in date order.
+// Either way it opens with site.story_start (our first date), a day near home that trips-only would skip.
 function storyList() {
-  if (!S.storyLocal || !S.local.length) return S.seq;
-  const trips = S.seq.filter((t) => !t.upcoming);
-  return [...trips, ...S.local].sort((a, b) => a.start.localeCompare(b.start)).concat(S.seq.filter((t) => t.upcoming));
+  const first = [...S.seq, ...S.local].find((t) => t.id === D.site.story_start);
+  const days = S.storyLocal ? S.local : first?.kind === 'local' ? [first] : [];
+  return [...S.seq.filter((t) => !t.upcoming), ...days]
+    .filter((t) => !first || t.start >= first.start)
+    .sort((a, b) => a.start.localeCompare(b.start))
+    .concat(S.seq.filter((t) => t.upcoming));
 }
 function storyMinutes(list) {
   return Math.round(list.reduce((a, t) => a + (t.upcoming ? 6 : t.kind === 'local' ? 10 : 18), 0) / 60);
@@ -1136,7 +1150,7 @@ function setupStoryMode() {
   const btn = $('#btn-story-mode');
   if (!S.local.length) return;
   btn.hidden = false;
-  S.storyLocal = localStorage.getItem('ourmap:story-local') === '1';
+  S.storyLocal = localStorage.getItem('ourmap:story-local') !== '0'; // on until switched off; remembered per device
   const paint = () => {
     btn.setAttribute('aria-pressed', S.storyLocal ? 'true' : 'false');
     btn.innerHTML = S.storyLocal ? `Trips + ${esc(D.site.local_label || 'days near home')}` : 'Trips only';
