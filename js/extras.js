@@ -23,7 +23,7 @@ function kmBetween(a, b) {
   return 2 * R * Math.asin(Math.sqrt(x));
 }
 
-export function createExtras({ D, S, esc, media, imgTag, hydrate, lightbox, showTrip, music }) {
+export function createExtras({ D, S, esc, media, imgTag, hydrate, lightbox, showTrip, music, openSky, moments = [], from }) {
   const $ = (s, r = document) => r.querySelector(s);
   const dated = D.photos.filter((p) => !p.undated).sort((a, b) => a.t - b.t);
   const still = (p) => !p.video;
@@ -60,15 +60,27 @@ export function createExtras({ D, S, esc, media, imgTag, hydrate, lightbox, show
     }
     for (const c of ms.custom || []) {
       if (c.trip && S.trips.get(c.trip)) add(c.date, c.title, { trip: c.trip, badge: c.title === S.trips.get(c.trip).title ? 'Milestone' : c.title, anniversary: !!c.heart });
-      else add(c.date, c.title, { day: c.date, note: c.note, anniversary: !!c.heart });
+      else add(c.date, c.title, { day: c.date, note: c.note, anniversary: !!c.heart, sky: c.sky });
     }
-    out.sort((a, b) => a.date.localeCompare(b.date));
     // A trip milestone also shows on the trip itself.
     for (const m of out) if (m.trip && m.badge) { const t = S.trips.get(m.trip); if (t) (t.badges ||= []).push(m.badge); }
     return out;
   })();
+  // Moments added from "Your side": no photos needed, just what someone remembers.
+  function setMoments(list) {
+    const own = milestones.filter((m) => !m.moment);
+    milestones.splice(0, milestones.length, ...own, ...list.map((m) => ({ date: m.date, title: m.title, moment: m, anniversary: true })));
+    milestones.sort((a, b) => a.date.localeCompare(b.date));
+  }
+  setMoments(moments);
+  function openMoment(m) {
+    openSheet('moment', `<div class="mo-card"><p class="eyebrow">${esc([dayLong(m.date), m.place].filter(Boolean).join(' · '))}</p><h2>${esc(m.title)}</h2>
+      ${m.memory ? `<p class="mem-text">${esc(m.memory)}</p>` : ''}${from ? `<p class="sig">${esc(from)}</p>` : ''}</div>`);
+  }
 
   function openMilestone(m) {
+    if (m.moment) return openMoment(m.moment);
+    if (m.sky && openSky?.(m.sky)) return;
     if (m.trip && S.trips.get(m.trip) && !m.photo) return showTrip(S.trips.get(m.trip));
     const d = m.day || (m.photo && S.photos.get(m.photo)?.local.slice(0, 10)) || m.date;
     const ps = dated.filter((p) => p.local.slice(0, 10) === d);
@@ -348,5 +360,5 @@ export function createExtras({ D, S, esc, media, imgTag, hydrate, lightbox, show
     }
   }
 
-  return { get isOpen() { return !sheet.hidden; }, milestones, markTimeline, passport, surprise, enableShake, thenNow, yearPicker, yearReview, years, setupSecret, close: closeSheet };
+  return { get isOpen() { return !sheet.hidden; }, milestones, setMoments, markTimeline, passport, surprise, enableShake, thenNow, yearPicker, yearReview, years, setupSecret, close: closeSheet };
 }

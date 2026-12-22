@@ -1,10 +1,12 @@
 import * as maplibregl from '../vendor/maplibre/maplibre-gl.mjs';
-import { makeStyle } from './mapstyle.js?v=58be060b74';
-import * as C from './crypto.js?v=58be060b74';
-import { createDashboard } from './dashboard.js?v=58be060b74';
-import { createExtras } from './extras.js?v=58be060b74';
-import { createRelive, stopsFor } from './relive.js?v=58be060b74';
-import { createSlideshow } from './slideshow.js?v=58be060b74';
+import { makeStyle } from './mapstyle.js?v=56f560d214';
+import * as C from './crypto.js?v=56f560d214';
+import { createDashboard } from './dashboard.js?v=56f560d214';
+import { createExtras } from './extras.js?v=56f560d214';
+import { createSky } from './sky.js?v=56f560d214';
+import { createNotes } from './notes.js?v=56f560d214';
+import { createRelive, stopsFor } from './relive.js?v=56f560d214';
+import { createSlideshow } from './slideshow.js?v=56f560d214';
 
 // ------------------------------------------------------------------ helpers
 const $ = (s, el = document) => el.querySelector(s);
@@ -149,8 +151,11 @@ function index() {
 }
 
 // ------------------------------------------------------------------ start
-function start(data) {
+const dayLong = (d) => new Date(`${d}T12:00`).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
+async function start(data) {
   D = data;
+  S.notes = createNotes({ D, meta, key, esc, dayLong, media, onChange: notesChanged, go: openNoted });
+  if (S.notes.on) await S.notes.load(); // before anything is drawn: her words, new names and left-out pictures
   index();
   document.title = D.site.title;
   $('#site-title').textContent = D.site.title;
@@ -166,7 +171,10 @@ function start(data) {
   $('#site-stats').textContent = [`${nTrips} ${nTrips === 1 ? 'trip' : 'trips'}`, S.local.length && `${S.local.length} days out`,
     `${places} places`, `${D.photos.length} photos`, first && `since ${first}`].filter(Boolean).join(' · ');
   $('#app').hidden = false;
-  S.x = createExtras({ D, S, esc, media, imgTag, hydrate, lightbox, showTrip, music: {
+  const photosOn = (d) => D.photos.filter((p) => !p.undated && p.local.slice(0, 10) === d).sort((a, b) => a.t - b.t);
+  S.sky = createSky({ D, esc, photosOn, onPhotos: (d) => lightbox(photosOn(d).map((p) => S.photos.get(p.id) || p), 0),
+    dayLong, notes: S.notes });
+  S.x = createExtras({ D, S, esc, media, imgTag, hydrate, lightbox, showTrip, openSky: (id) => { stopPlay(); return S.sky.open(id); }, moments: S.notes.allMoments(), from: S.notes.from, music: {
     on: (song) => { if (song) playSong(song, { restart: true }); },
     off: (song) => { if (song && SONG.cur === song && !S.playing) stopSong(); },
   } });
@@ -423,9 +431,11 @@ function showOurPlace(pl, { fly = true } = {}) {
   setHash({ place: pl.id });
   const ps = pl.photos.map((id) => S.photos.get(id)).filter(Boolean);
   openPanel(`<div class="panel-head place-head"><p class="eyebrow">♥ ${esc(pl.when || 'One of our places')}</p><h2>${esc(pl.title)}</h2>
-      ${pl.note ? `<p class="note">${esc(pl.note)}</p>` : ''}${showBtn(ps.length)}</div>
+      ${pl.note ? `<p class="note">${esc(pl.note)}</p>` : ''}${memBox(`s:${pl.id}`)}<div class="panel-btns">${showBtn(ps.length)}${skyBtns((D.skies || []).filter((s) => s.id === pl.sky))}</div></div>
     ${ps.length ? `<div class="gallery">${ps.map(polaroid).join('')}</div>` : ''}`);
   $$('.polaroid', $('#panel')).forEach((b, k) => b.addEventListener('click', () => lightbox(ps, k)));
+  wireSky();
+  S.notes.wire($('#panel'));
   wireShow(ps, { title: pl.title, eyebrow: `♥ ${pl.when || 'One of our places'}`, keepOrder: true, song: songFor(pl.song) });
   if (fly) map.flyTo({ center: [pl.lon, pl.lat], zoom: 14.5, padding: pad(), speed: 1.1, curve: 1.5 });
 }
@@ -753,6 +763,8 @@ function startRelive(t) {
   $('#drawer').hidden = true;
   S.relive?.open(t, { song: t.song ? songFor(t.song) : null });
 }
+const skyBtns = (list) => list.map((s) => `<button class="btn-show btn-sky" data-sky="${esc(s.id)}"><svg viewBox="0 0 24 24"><path d="M12 2l2.2 7.8L22 12l-7.8 2.2L12 22l-2.2-7.8L2 12l7.8-2.2z"/></svg>The sky that night</button>`).join('');
+function wireSky() { $$('[data-sky]', $('#panel')).forEach((b) => b.addEventListener('click', () => S.sky.open(b.dataset.sky))); }
 const showBtn = (n) => (n > 1 ? `<button class="btn-show" data-show><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>Slideshow</button>` : '');
 function wireShow(ps, m) { $('[data-show]', $('#panel'))?.addEventListener('click', () => slideshow(ps, m)); }
 
@@ -777,6 +789,29 @@ function setupExtras() {
   $$('#xlinks [data-x]').forEach((b) => b.addEventListener('click', () => { stopPlay(); go[b.dataset.x](); }));
   if (!S.x.years.length) $('#xlinks [data-x="years"]').hidden = true;
   S.x.setupSecret($('#site-title'));
+  if (S.notes.on) {
+    S.notes.setLink($('#btn-yours'));
+    $('#btn-yours').addEventListener('click', () => { stopPlay(); S.notes.open(); });
+  }
+}
+// ------------------------------------------------------------------ her side (notes.js)
+const memBox = (id) => (S.notes.on ? S.notes.box(id) : '');
+function notesChanged(id, f) {
+  if (id[0] === 't' && f === 'title') {
+    const t = S.trips.get(id.slice(2)), h = $('#panel .panel-head h2');
+    if (!t) return;
+    if (S.shown === t && h) h.textContent = t.title;
+    const row = t.kind !== 'local' && $(`.trip-item[data-id="${CSS.escape(t.id)}"] b`);
+    if (row) row.textContent = t.title;
+  }
+  if (id[0] === 'm') { S.x.setMoments(S.notes.allMoments()); buildTimeline(); }
+}
+function openNoted(id) {
+  const k = id.slice(2);
+  if (id[0] === 't') return S.trips.has(k) && showTrip(S.trips.get(k));
+  if (id[0] === 'p') { const p = S.photos.get(k); return p && lightbox([p], 0); }
+  const pl = (D.places || []).find((x) => x.id === k);
+  if (pl) showOurPlace(pl); else S.sky.open(k);
 }
 function extrasChips(t) {
   const c = (t.badges || []).map((b) => `★ ${b}`);
@@ -821,14 +856,17 @@ function showTrip(t, { fly = true } = {}) {
         <p class="places">${t.places.map(esc).join(' · ')}</p>
         ${extrasChips(t)}
         ${t.note ? `<p class="note">${esc(t.note)}</p>` : ''}
+        ${memBox(`t:${t.id}`)}
         ${factHtml(t)}
-        <div class="panel-btns">${showBtn(t.ps.length)}${reliveBtn(t)}</div>
+        <div class="panel-btns">${showBtn(t.ps.length)}${reliveBtn(t)}${skyBtns((D.skies || []).filter((s) => s.date >= t.start.slice(0, 10) && s.date <= t.end.slice(0, 10)))}</div>
       </div>
       ${EDIT ? tripEditBox(t) : ''}
       <div class="gallery">${t.ps.map(polaroid).join('')}</div>
       ${navHtml(t)}`);
     $$('.polaroid', $('#panel')).forEach((b, k) => b.addEventListener('click', () => lightbox(t.ps, k)));
     $('[data-relive]', $('#panel'))?.addEventListener('click', () => startRelive(t));
+    wireSky();
+    S.notes.wire($('#panel'));
     wireShow(t.ps, { title: t.title, eyebrow: t.dates, sub: t.places.slice(0, 3).join(' · '), song: songFor(t.song) });
   }
   wirePanelNav();
@@ -899,8 +937,10 @@ function renderLB() {
   const where = p.place ? `${esc(p.place)}${p.approx ? ' <span title="Placed from the timeline or a nearby photo">(approx.)</span>' : ''}` : 'somewhere';
   $('#lb-cap').innerHTML = `${p.caption ? `<div class="cap">${esc(p.caption)}</div>` : ''}
     <div class="meta">${p.undated ? 'date unknown' : longDate(p.local)} · ${where}${photoSky(p) ? ` · ${esc(photoSky(p))}` : ''}${t ? ` · <a data-lbtrip="${t.id}">${esc(t.title)}</a>` : ''} · ${LB.i + 1} / ${LB.list.length}</div>
+    ${memBox(`p:${p.id}`)}
     ${EDIT ? `<div class="edit-row"><code>${esc(p.name)}</code><button data-act="place">Place on map</button><button data-act="skip">Skip</button>${t ? '<button data-act="cover">Use as cover</button>' : ''}${p.video && !p.clip ? '<button data-act="play">Make playable</button>' : ''}</div>` : ''}`;
   $('[data-lbtrip]', $('#lb-cap'))?.addEventListener('click', () => { closeLightbox(); showTrip(t); });
+  S.notes.wire($('#lb-cap'));
   $$('[data-act]', $('#lb-cap')).forEach((b) => b.addEventListener('click', () => editAction(b.dataset.act, p, t)));
   $('.lb-nav.prev').style.visibility = LB.i > 0 ? 'visible' : 'hidden';
   $('.lb-nav.next').style.visibility = LB.i < LB.list.length - 1 ? 'visible' : 'hidden';
@@ -1013,8 +1053,8 @@ function buildTimeline() {
     prevYr = yr;
     return `<button class="tick${t.region === 'away' ? ' away' : ''}${t.upcoming ? ' next' : ''}" data-i="${i}" role="option" aria-label="${esc(t.title)}, ${esc(t.dates)}">${lab}<i></i></button>`;
   }).join('');
-  const tip = document.createElement('div');
-  tip.className = 'tip'; tip.hidden = true; tip.style.position = 'fixed';
+  const tip = $('body > .tip.on-line') || document.createElement('div');
+  tip.className = 'tip on-line'; tip.hidden = true; tip.style.position = 'fixed';
   document.body.append(tip);
   S.x?.markTimeline($('#track'), S.seq, tip);
   $$('.tick').forEach((b) => {
@@ -1088,6 +1128,11 @@ async function playLoop(fromStart) {
   for (; i < L.length; i++) {
     if (tok !== S.playToken) return;
     const t = L[i];
+    if (t.kind === 'sky') {
+      if (!(await playSky(t, prev, tok))) return;
+      prev = t;
+      continue;
+    }
     const quick = t.kind === 'local' && t.id !== D.site.story_start;
     const picks = montagePicks(t, quick ? 4 : 8);
     picks.forEach((p) => media(p.id, 'd').catch(() => {})); // load while we fly there
@@ -1120,6 +1165,27 @@ async function playLoop(fromStart) {
   stopSong(4000);
 }
 
+// A night in the story: fly to the place, then its sky opens over the map.
+async function playSky(t, prev, tok) {
+  S.shown = t;
+  setRoute(null); setHash({});
+  $('#postcard').hidden = true;
+  const dist = prev ? km(prev.center, t.center) : 0, ms = Math.min(6500, 1800 + dist * 0.6);
+  if (prev && dist > 5) animateJourney(prev.center, t.center, ms * 0.9, tok);
+  else map.getSource('journey')?.setData(fc([]));
+  const arrived = moveDone();
+  map.flyTo({ center: t.center, zoom: 11, duration: reduceMotion ? 0 : ms, padding: { top: 0, right: 0, bottom: 0, left: 0 }, essential: false });
+  await arrived;
+  if (tok !== S.playToken) return false;
+  S.sky.open(t.sky, { story: true });
+  S.sky.el.onclick = () => { stopPlay(); S.sky.open(t.sky); };
+  if (!(await sleepTok(10500, tok))) return false;
+  await S.sky.fadeOut();
+  if (tok !== S.playToken) return false;
+  S.sky.close();
+  return true;
+}
+
 function stopPlay() {
   if (!S.playing) return;
   S.playing = false;
@@ -1127,6 +1193,7 @@ function stopPlay() {
   S.cancelSleep?.();
   stopSong();
   hideMontage();
+  S.sky?.close();
   document.body.classList.remove('playing');
   map.stop();
   map.getSource('journey')?.setData(fc([]));
@@ -1138,13 +1205,14 @@ function stopPlay() {
 function storyList() {
   const first = [...S.seq, ...S.local].find((t) => t.id === D.site.story_start);
   const days = S.storyLocal ? S.local : first?.kind === 'local' ? [first] : [];
-  return [...S.seq.filter((t) => !t.upcoming), ...days]
+  S.skyStops ||= (D.skies || []).map((s) => ({ id: `sky:${s.id}`, sky: s.id, kind: 'sky', title: s.title, start: s.start, center: [s.lon, s.lat] }));
+  return [...S.seq.filter((t) => !t.upcoming), ...days, ...S.skyStops]
     .filter((t) => !first || t.start >= first.start)
     .sort((a, b) => a.start.localeCompare(b.start))
     .concat(S.seq.filter((t) => t.upcoming));
 }
 function storyMinutes(list) {
-  return Math.round(list.reduce((a, t) => a + (t.upcoming ? 6 : t.kind === 'local' ? 10 : 18), 0) / 60);
+  return Math.round(list.reduce((a, t) => a + (t.upcoming ? 6 : t.kind === 'sky' ? 14 : t.kind === 'local' ? 10 : 18), 0) / 60);
 }
 function setupStoryMode() {
   const btn = $('#btn-story-mode');
@@ -1204,7 +1272,7 @@ async function playMontage(t, picks, tok, per = 2400) {
     void L.offsetWidth;
     L.classList.add('on');
     prevL.classList.remove('on');
-    if (k === 0) { $('#postcard').classList.add('away'); requestAnimationFrame(() => el.classList.add('in')); }
+    if (k === 0) { $('#postcard').classList.add('away'); requestAnimationFrame(() => { if (tok === S.playToken) el.classList.add('in'); }); } // not if it was paused meanwhile
     $('.m-cap .eyebrow', el).textContent = [p.place, shortDate(p.local)].filter(Boolean).join(' · ');
     if (!(await sleepTok(k === picks.length - 1 ? per + 500 : per, tok))) return false;
   }
@@ -1290,7 +1358,7 @@ function wireUI() {
   $('#lb-show').addEventListener('click', showFromLightbox);
   $('#lightbox').addEventListener('click', (e) => { if (e.target.id === 'lightbox') closeLightbox(); });
   let tx = null;
-  $('#lightbox').addEventListener('touchstart', (e) => { tx = e.touches[0].clientX; }, { passive: true });
+  $('#lightbox').addEventListener('touchstart', (e) => { tx = e.target.closest('.mem') ? null : e.touches[0].clientX; }, { passive: true });
   $('#lightbox').addEventListener('touchend', (e) => {
     if (tx == null) return;
     const dx = e.changedTouches[0].clientX - tx; tx = null;
@@ -1299,7 +1367,7 @@ function wireUI() {
   window.addEventListener('hashchange', () => { stopPlay(); $('#postcard').hidden = true; routeFromHash(false); });
   document.addEventListener('keydown', (e) => {
     if (e.target.closest('input, textarea')) return;
-    if (S.x?.isOpen || S.relive?.isOpen) return;
+    if (S.x?.isOpen || S.relive?.isOpen || S.sky?.isOpen || S.notes?.isOpen) return;
     const lb = !$('#lightbox').hidden;
     if (e.key === 'Escape') {
       if (S.placing) return cancelPlacing();
