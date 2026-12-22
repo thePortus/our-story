@@ -31,7 +31,7 @@ export function createDashboard({ D, trips, esc, onFilter, openPhotos, showTrip,
       p, t, date: p.local.slice(0, 10),
       dim: {
         dow: new Date(Date.UTC(y, m - 1, d)).getUTCDay(),
-        hour: +p.local.slice(11, 13),
+        hour: p.notime ? null : +p.local.slice(11, 13),
         month: m - 1,
         year: y,
         where,

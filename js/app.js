@@ -1,12 +1,13 @@
 import * as maplibregl from '../vendor/maplibre/maplibre-gl.mjs';
-import { makeStyle } from './mapstyle.js?v=56f560d214';
-import * as C from './crypto.js?v=56f560d214';
-import { createDashboard } from './dashboard.js?v=56f560d214';
-import { createExtras } from './extras.js?v=56f560d214';
-import { createSky } from './sky.js?v=56f560d214';
-import { createNotes } from './notes.js?v=56f560d214';
-import { createRelive, stopsFor } from './relive.js?v=56f560d214';
-import { createSlideshow } from './slideshow.js?v=56f560d214';
+import { makeStyle } from './mapstyle.js?v=1ec3511362';
+import * as C from './crypto.js?v=1ec3511362';
+import { createDashboard } from './dashboard.js?v=1ec3511362';
+import { createExtras } from './extras.js?v=1ec3511362';
+import { createSky } from './sky.js?v=1ec3511362';
+import { createNotes } from './notes.js?v=1ec3511362';
+import { createPhotoFix } from './fixphoto.js?v=1ec3511362';
+import { createRelive, stopsFor } from './relive.js?v=1ec3511362';
+import { createSlideshow } from './slideshow.js?v=1ec3511362';
 
 // ------------------------------------------------------------------ helpers
 const $ = (s, el = document) => el.querySelector(s);
@@ -154,7 +155,7 @@ function index() {
 const dayLong = (d) => new Date(`${d}T12:00`).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
 async function start(data) {
   D = data;
-  S.notes = createNotes({ D, meta, key, esc, dayLong, media, onChange: notesChanged, go: openNoted });
+  S.notes = createNotes({ D, meta, key, esc, dayLong, media, onChange: notesChanged, go: openNoted, fix: D.site.notes && createPhotoFix({ D, esc, media }) });
   if (S.notes.on) await S.notes.load(); // before anything is drawn: her words, new names and left-out pictures
   index();
   document.title = D.site.title;
@@ -803,6 +804,13 @@ function notesChanged(id, f) {
     if (S.shown === t && h) h.textContent = t.title;
     const row = t.kind !== 'local' && $(`.trip-item[data-id="${CSS.escape(t.id)}"] b`);
     if (row) row.textContent = t.title;
+  }
+  if (f === 'place' || f === 'date') {
+    for (const m of S.markers.values()) m.remove(); // pins are remembered by photo, so a moved one has to be redrawn
+    S.markers.clear();
+    map?.getSource('photos')?.setData(fc(photoFeatures()));
+    map?.once('idle', () => S.scheduleMarkers?.());
+    if (!$('#lightbox').hidden) renderLB();
   }
   if (id[0] === 'm') { S.x.setMoments(S.notes.allMoments()); buildTimeline(); }
 }

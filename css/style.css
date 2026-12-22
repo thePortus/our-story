@@ -721,8 +721,8 @@ body.reliving .maplibregl-marker { visibility: hidden !important; }
 .mem { margin: 12px 0 2px; }
 .mem-by { margin: 0 0 2px; font: 600 11px var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--rose-deep); }
 .mem-text { margin: 0 0 6px; font: 400 17px/1.55 var(--serif); white-space: pre-line; overflow-wrap: anywhere; }
-.mem-edit, .mem-back { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; border: 0; background: none; padding: 4px 0; font-size: 14px; font-weight: 500; color: var(--rose-deep); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: rgba(165, 64, 45, .35); }
-.mem-edit svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.mem-edit, .mem-back, .mem-fix { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; border: 0; background: none; padding: 4px 0; font-size: 14px; font-weight: 500; color: var(--rose-deep); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: rgba(165, 64, 45, .35); }
+.mem-edit svg, .mem-fix svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 .mem label, .notes-page label { display: block; font-size: 14px; font-weight: 500; margin: 0 0 10px; }
 .mem textarea, .mem input, .notes-page textarea, .notes-page input { display: block; width: 100%; margin-top: 5px; padding: 10px 12px; border: 1.5px solid #dccab0; border-radius: 10px; background: #fffdf8; color: var(--ink); font: 400 17px/1.45 var(--serif); resize: vertical; }
 .mem textarea:focus, .mem input:focus, .notes-page textarea:focus, .notes-page input:focus { outline: none; border-color: var(--rose); box-shadow: 0 0 0 3px rgba(196, 85, 63, .16); }
@@ -738,7 +738,7 @@ body.reliving .maplibregl-marker { visibility: hidden !important; }
   body:has(#panel:not([hidden])) #otd { display: none; } /* never on top of what she's reading or writing */
 }
 .lightbox .mem-by, .skyview .mem-by { color: #f3c2b2; }
-.lightbox .mem-edit, .lightbox .mem-back, .skyview .mem-edit { color: #f8d9c8; text-decoration-color: rgba(248, 217, 200, .4); }
+.lightbox .mem-edit, .lightbox .mem-back, .lightbox .mem-fix, .skyview .mem-edit { color: #f8d9c8; text-decoration-color: rgba(248, 217, 200, .4); }
 .lightbox .mem-acts span, .skyview .mem-acts span { color: #d9cdbd; }
 .lightbox figure:has(.mem.open) .lb-frame img, .lightbox figure:has(.mem.open) .lb-frame video { max-height: 38vh; }
 .lightbox .mem-text { max-height: 5.2em; overflow: auto; }
@@ -771,3 +771,30 @@ body.notes-unsaved::after { content: "This device isn't letting the map save you
 .mo-card { width: min(560px, 100%); background: var(--card); padding: 34px 32px 26px; border-radius: 4px; box-shadow: var(--shadow-lg); }
 .mo-card h2 { font-size: 32px; font-style: italic; } .mo-card .sig { font: 28px/1.1 var(--hand); color: var(--rose-deep); text-align: right; margin: 10px 0 0; }
 @media (max-width: 480px) { .np-moment .two { grid-template-columns: 1fr; gap: 0; } }
+.mem-edit + .mem-fix { margin-left: 18px; }
+.np-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 10px; }
+.np-grid button { border: 0; padding: 0; background: none; text-align: center; }
+.np-grid img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 8px; background: rgba(120, 90, 60, .14); }
+.np-grid span { display: block; margin-top: 4px; font-size: 12.5px; color: var(--ink-soft); }
+.np-more { margin-top: 14px; min-height: 40px; border: 1.5px solid var(--rose-deep); border-radius: 999px; padding: 6px 18px; background: none; color: var(--rose-deep); font-weight: 600; }
+
+/* fixing one photo's date or place (fixphoto.js) */
+.fix-page { position: fixed; inset: 0; z-index: 46; display: flex; flex-direction: column; gap: 10px; width: 100%; padding: calc(14px + env(safe-area-inset-top, 0px)) max(16px, calc(50vw - 420px)) calc(14px + var(--safe-b)); background: var(--paper); overflow: auto; animation: fadeIn .25s ease; }
+.fix-page[hidden] { display: none; }
+.fix-page header { display: flex; align-items: center; gap: 14px; }
+.fix-page header > div { flex: 1; min-width: 0; }
+.fix-page header img { width: 84px; height: 84px; object-fit: contain; border-radius: 6px; background: rgba(120, 90, 60, .14); flex: none; }
+.fix-page h2 { margin: 0; font-size: 24px; font-style: italic; } .fix-page p { margin: 2px 0 0; font-size: 15px; }
+.fix-page .x { align-self: flex-start; width: 40px; height: 40px; flex: none; border-radius: 50%; border: 0; background: var(--card); box-shadow: var(--shadow); font-size: 24px; line-height: 1; }
+.fix-when { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.fix-page label { display: block; font-size: 14px; font-weight: 500; min-width: 0; }
+.fix-page input, .fix-page select { display: block; width: 100%; min-width: 0; min-height: 44px; margin-top: 4px; padding: 8px 10px; border: 1.5px solid #dccab0; border-radius: 10px; background: #fffdf8; color: var(--ink); font: 400 16px var(--sans); }
+.fix-page input:focus, .fix-page select:focus { outline: none; border-color: var(--rose); box-shadow: 0 0 0 3px rgba(196, 85, 63, .16); }
+.fix-hint { color: var(--rose-deep); font-weight: 500; } .fix-hint:empty { display: none; }
+.fix-map { flex: 1 1 auto; min-height: 240px; border-radius: 12px; overflow: hidden; box-shadow: var(--shadow); }
+.fix-page footer { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.fix-page footer button { min-height: 44px; border-radius: 999px; padding: 8px 20px; border: 1.5px solid transparent; background: none; font-weight: 600; color: var(--rose-deep); }
+.fix-page footer .fix-save { background: var(--rose-deep); color: #fff; min-width: 110px; }
+.fix-page footer .fix-cancel { border-color: currentColor; }
+@media (min-width: 721px) { .fix-where { display: flex; align-items: end; justify-content: space-between; gap: 16px; } .fix-where select { width: 300px; } }
+.fix-map .maplibregl-ctrl-top-right { top: 0; } .fix-map .maplibregl-ctrl-bottom-right { bottom: 0; }

@@ -5,14 +5,14 @@
 // A file always holds everything this device still has, so a lost message costs nothing. Once a published map includes
 // a change (site.notes.merged[device] >= the change's time) the local copy is dropped.
 //
-// Keys: t:<trip> memory, title · p:<photo> memory, hide · s:<place or sky> memory · m:<id> moment · #note note
-import * as C from './crypto.js?v=56f560d214';
+// Keys: t:<trip> memory, title · p:<photo> memory, hide, place, date · s:<place or sky> memory · m:<id> moment · #note note
+import * as C from './crypto.js?v=1ec3511362';
 
 const BEGIN = '-----BEGIN MAP NOTES-----', END = '-----END MAP NOTES-----';
 const LIMIT = { memory: 20000, title: 200, note: 20000 };
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
-export function createNotes({ D, meta, key, esc, dayLong, media, onChange, go }) {
+export function createNotes({ D, meta, key, esc, dayLong, media, onChange, go, fix }) {
   const who = D.site.notes || {}, to = who.to || 'the mapmaker';
   const store = `ourmap:notes:${meta.kdf?.salt || 'plain'}`;
   const trips = new Map(D.trips.map((t) => [t.id, t])), photos = new Map(D.photos.map((p) => [p.id, p]));
@@ -25,9 +25,18 @@ export function createNotes({ D, meta, key, esc, dayLong, media, onChange, go })
   function base(id, f) {
     if (id === '#note') return '';
     if (id[0] === 'm') return moments.get(id.slice(2)) || null;
+    if (f === 'place') { const p = raw(id); return p?.lat != null ? { lat: p.lat, lon: p.lon } : null; }
+    if (f === 'date') { const p = raw(id); return p && !p.undated ? { d: p.local.slice(0, 10), t: p.notime ? '' : p.local.slice(11, 16) } : null; }
     const k = `${id}/${f}`;
     if (!origin.has(k)) origin.set(k, target(id)?.[f === 'hide' ? 'hidden' : f] || (f === 'hide' ? false : ''));
     return origin.get(k);
+  }
+  // A photo as published, from before any of her fixes touched it.
+  const RAW = ['lat', 'lon', 'place', 'region', 'approx', 'local', 'undated', 'notime', 'sun', 'moon'], raws = new Map();
+  function raw(id) {
+    const p = target(id);
+    if (p && !raws.has(id)) raws.set(id, Object.fromEntries(RAW.map((k) => [k, p[k]])));
+    return raws.get(id);
   }
   const value = (id, f) => { const b = base(id, f), e = E.edits[id]?.[f]; return e ? e.v : b; };
 
@@ -68,6 +77,26 @@ export function createNotes({ D, meta, key, esc, dayLong, media, onChange, go })
     const x = target(id), e = E.edits[id] || {};
     if (!x) return;
     for (const f of ['memory', 'title']) if (e[f] || origin.has(`${id}/${f}`)) x[f] = value(id, f);
+    if (id[0] === 'p' && (e.place || e.date || raws.has(id))) applyFix(id, x, e);
+  }
+  // Her pin and date, shown here right away. The photo joins its new day once it's published.
+  function applyFix(id, p, e) {
+    Object.assign(p, raw(id));
+    if (e.place?.v) {
+      const { lat, lon } = e.place.v, b = D.site.home_bounds;
+      let near = null, best = 0.07 ** 2; // about 8 km: close enough to borrow a town's name
+      for (const q of D.photos) if (q !== p && q.place && q.lat != null) { const d = (q.lat - lat) ** 2 + ((q.lon - lon) * Math.cos(lat * Math.PI / 180)) ** 2; if (d < best) { best = d; near = q.place; } }
+      Object.assign(p, { lat, lon, place: near || 'Your pin', approx: undefined, region: lon >= b[0][0] && lon <= b[1][0] && lat >= b[0][1] && lat <= b[1][1] ? 'home' : 'away' });
+    }
+    if (e.date?.v) Object.assign(p, { local: `${e.date.v.d}T${e.date.v.t || '12:00'}`, undated: undefined, notime: !e.date.v.t || undefined, sun: undefined, moon: undefined });
+  }
+  function openFix(id, done = () => {}) {
+    const p = target(id), e = E.edits[id] || {};
+    fix.open(p, { place: value(id, 'place'), date: value(id, 'date') }, {
+      changed: !!(e.place || e.date) && !(same(value(id, 'place'), base(id, 'place')) && same(value(id, 'date'), base(id, 'date'))),
+      save: (c) => { for (const [f, v] of Object.entries(c)) put(id, f, v); done(); },
+      revert: () => { for (const f of ['place', 'date']) if (E.edits[id]?.[f]) put(id, f, base(id, f)); done(); },
+    });
   }
   function put(id, f, v) {
     const b = base(id, f), e = E.edits[id] || {}, back = same(v, b);
@@ -87,11 +116,12 @@ export function createNotes({ D, meta, key, esc, dayLong, media, onChange, go })
 
   // ---------------------------------------------------------------- the box under a trip, photo, place or sky
   const PEN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-5L16 4l4 4L9 19zM14 6l4 4"/></svg>';
+  const PIN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.5-7-11.5a7 7 0 0 1 14 0C19 14.5 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.3"/></svg>';
   function inner(id) {
     const text = value(id, 'memory'), mine = !!E.edits[id]?.memory, hid = id[0] === 'p' && value(id, 'hide');
     if (hid) return `<p class="mem-by">Left out of the map from the next time you open it.</p><button type="button" class="mem-back">Put it back</button>`;
     return `${text ? `<p class="mem-by">${mine || !who.from ? 'You remember' : `${esc(who.from)} remembers`}</p><p class="mem-text">${esc(text)}</p>` : ''}
-      <button type="button" class="mem-edit">${PEN}${text ? 'Change' : 'Add your memory'}</button>`;
+      <button type="button" class="mem-edit">${PEN}${text ? 'Change' : 'Add your memory'}</button>${id[0] === 'p' ? `<button type="button" class="mem-fix">${PIN}Fix the date or place</button>` : ''}`;
   }
   const box = (id) => `<div class="mem" data-mem="${esc(id)}">${inner(id)}</div>`;
   function wire(root) {
@@ -100,6 +130,7 @@ export function createNotes({ D, meta, key, esc, dayLong, media, onChange, go })
       const show = () => { el.classList.remove('open'); el.innerHTML = inner(id); hook(); };
       const hook = () => {
         el.querySelector('.mem-edit')?.addEventListener('click', edit);
+        el.querySelector('.mem-fix')?.addEventListener('click', () => openFix(id));
         el.querySelector('.mem-back')?.addEventListener('click', () => { put(id, 'hide', false); show(); });
       };
       const edit = () => {
@@ -128,6 +159,11 @@ export function createNotes({ D, meta, key, esc, dayLong, media, onChange, go })
   document.body.append(page);
   const niceDate = (d) => (/^\d{4}-\d{2}-\d{2}$/.test(d || '') ? dayLong(d) : '');
 
+  const clock = (t) => { const [h, m] = t.split(':').map(Number); return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; };
+  // Pictures nobody could place: dated ones first, since those are easier to remember.
+  const lost = () => D.photos.filter((p) => p.lat == null && !value(`p:${p.id}`, 'hide')).sort((a, b) => !!a.undated - !!b.undated || a.t - b.t);
+  let showing = 24;
+
   function describe(id) {
     const e = E.edits[id];
     if (id === '#note') return [`Just for ${to}`, e.note.v || 'Note removed'];
@@ -135,6 +171,8 @@ export function createNotes({ D, meta, key, esc, dayLong, media, onChange, go })
     const x = target(id), name = id[0] === 'p' ? (trips.get(x.trip)?.title ? `A picture from ${trips.get(x.trip).title}` : 'A picture') : x.title;
     const bits = [];
     if (e.hide) bits.push(e.hide.v ? 'Left out' : 'Put back');
+    if (e.place) bits.push(e.place.v ? `Place: ${x.place}` : 'Place removed');
+    if (e.date) bits.push(e.date.v ? `Date: ${niceDate(e.date.v.d)}${e.date.v.t ? `, ${clock(e.date.v.t)}` : ''}` : 'Date removed');
     if (e.title) bits.push(`Renamed from “${base(id, 'title')}”`);
     if (e.memory) bits.push(e.memory.v || 'Memory removed');
     return [name, bits.join(' · ')];
@@ -144,6 +182,7 @@ export function createNotes({ D, meta, key, esc, dayLong, media, onChange, go })
   async function open(fresh = false) {
     const mine = changed().sort((a, b) => Math.max(...Object.values(E.edits[b]).map((x) => x.t)) - Math.max(...Object.values(E.edits[a]).map((x) => x.t)));
     const n = unsent(), b = mine.length ? await bundle() : null; // ready before the tap: the share sheet must open at once
+    const lostOnes = lost(), shortDay = (l) => new Date(`${l.slice(0, 10)}T12:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
     const top = page.scrollTop, was = page.hidden, half = was || fresh ? null : draft(); // a half-written moment survives a redraw
     page.innerHTML = `<div class="np-in"><button class="x" aria-label="Close">×</button>
       <h2>Your side of the story</h2>
@@ -159,6 +198,8 @@ export function createNotes({ D, meta, key, esc, dayLong, media, onChange, go })
       <h3>A note just for ${esc(to)}</h3>
       <textarea class="np-note" rows="3" maxlength="${LIMIT.note}" aria-label="A note just for ${esc(to)}" placeholder="Something to fix, or anything else. It won't show on the map."></textarea>
       <button class="np-note-done">Done</button>
+      ${lostOnes.length ? `<h3>Do you know where these were?</h3><p>${lostOnes.length.toLocaleString()} ${lostOnes.length > 1 ? "pictures aren't" : "picture isn't"} on the map yet. Tap any you remember, and put it where it belongs.</p>
+        <div class="np-grid">${lostOnes.slice(0, showing).map((p) => `<button data-pid="${esc(p.id)}" aria-label="Place this picture"><img alt=""><span>${p.undated ? 'no date' : esc(shortDay(p.local))}</span></button>`).join('')}</div>${lostOnes.length > showing ? '<button class="np-more">Show more</button>' : ''}` : ''}
       ${mine.length ? `<h3>What you've added</h3><ul class="np-list">${mine.map((id) => { const [h, d] = describe(id); return `<li data-id="${esc(id)}">${id[0] === 'p' ? '<img alt="">' : ''}<div><b>${esc(h)}</b><span>${esc(d)}</span></div>
         ${id === '#note' || id[0] === 'm' || E.edits[id].hide?.v ? '' : '<button class="see">Open</button>'}<button class="undo">Undo</button></li>`; }).join('')}</ul>` : ''}</div>`;
     page.hidden = false;
@@ -181,6 +222,11 @@ export function createNotes({ D, meta, key, esc, dayLong, media, onChange, go })
     note.value = value('#note', 'note');
     note.oninput = () => put('#note', 'note', note.value.trim());
     q('.np-note-done').onclick = () => open();
+    page.querySelectorAll('.np-grid button').forEach((b) => {
+      media(b.dataset.pid, 't').then((u) => { b.querySelector('img').src = u; }).catch(() => {});
+      b.onclick = () => openFix(`p:${b.dataset.pid}`, () => { if (!page.hidden) open(); });
+    });
+    if (q('.np-more')) q('.np-more').onclick = () => { showing += 48; open(); };
     page.querySelectorAll('.np-list li').forEach((li) => {
       const { id } = li.dataset;
       if (id[0] === 'p') media(id.slice(2), 't').then((u) => { li.querySelector('img').src = u; }).catch(() => {});
@@ -191,7 +237,7 @@ export function createNotes({ D, meta, key, esc, dayLong, media, onChange, go })
   }
   function close() { page.hidden = true; page.innerHTML = ''; }
   document.addEventListener('keydown', (e) => {
-    if (page.hidden) return;
+    if (page.hidden || fix?.isOpen) return;
     if (e.key === 'Escape') { e.stopPropagation(); close(); }
   }, true);
 
@@ -235,5 +281,5 @@ export function createNotes({ D, meta, key, esc, dayLong, media, onChange, go })
     for (const [id, e] of Object.entries(E.edits)) if (id[0] === 'm') { if (e.moment.v) out.set(id.slice(2), e.moment.v); else out.delete(id.slice(2)); }
     return [...out.values()];
   }
-  return { on: !!D.site.notes, load, box, wire, open, close, setLink, allMoments, from: who.from, get isOpen() { return !page.hidden; } };
+  return { on: !!D.site.notes, load, box, wire, open, close, setLink, allMoments, from: who.from, get isOpen() { return !page.hidden || !!fix?.isOpen; } };
 }

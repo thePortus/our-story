@@ -198,14 +198,14 @@ export function createRelive({ map, esc, media, fc, line, greatCircle, isMobile,
     const el = document.createElement('figure');
     el.className = 'rl-ph';
     el.style.setProperty('--r', `${((parseInt(p.id.slice(0, 4), 16) % 7) - 3) * 0.6}deg`);
-    el.innerHTML = `<div class="ph"><img alt=""></div><figcaption><b>${clock(p.local)}</b>${esc(p.place || s.place || '')}${p.video ? ' · video' : ''}${p.caption ? `<i>${esc(p.caption)}</i>` : ''}</figcaption>`;
+    el.innerHTML = `<div class="ph"><img alt=""></div><figcaption>${p.notime ? '' : `<b>${clock(p.local)}</b>`}${esc(p.place || s.place || '')}${p.video ? ' · video' : ''}${p.caption ? `<i>${esc(p.caption)}</i>` : ''}</figcaption>`;
     const im = $('img', el);
     try { im.src = await media(p.id, 'd'); } catch { /* missing file: show the frame anyway */ }
     if (tok !== R.tok) return;
     card.append(el);
     requestAnimationFrame(() => el.classList.add('in'));
     [...card.children].slice(0, -1).forEach((old) => { old.classList.add('out'); setTimeout(() => old.remove(), 700); });
-    $('.rl-when', hud).textContent = `${dayName(p.local)} · ${clock(p.local)}`;
+    $('.rl-when', hud).textContent = p.notime ? dayName(p.local) : `${dayName(p.local)} · ${clock(p.local)}`;
   }
 
   async function dayCard(s, n, tok) {
