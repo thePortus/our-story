@@ -746,17 +746,28 @@ body.reliving .maplibregl-marker { visibility: hidden !important; }
 .skyview .mem.open { text-align: left; }
 .xlinks .yours { color: var(--rose-deep); font-weight: 600; }
 .xlinks .yours i { font-style: normal; background: var(--rose-deep); color: #fff; border-radius: 999px; padding: 1px 7px; margin-left: 2px; font-size: 11px; display: inline-block; }
-.notes-page { position: fixed; inset: 0; z-index: 44; overflow: auto; background: var(--paper); animation: fadeIn .3s ease; }
-.np-in { max-width: 620px; margin: 0 auto; padding: calc(28px + env(safe-area-inset-top, 0px)) 20px calc(60px + var(--safe-b)); }
+.notes-page { position: fixed; inset: 0; z-index: 46; overflow: auto; background: var(--paper); animation: fadeIn .3s ease; }
+.np-in { max-width: 620px; margin: 0 auto; padding: calc(28px + env(safe-area-inset-top, 0px)) 20px 40px; min-height: calc(100% - 90px); }
 .np-in > .x { position: fixed; top: calc(12px + env(safe-area-inset-top, 0px)); right: 14px; width: 40px; height: 40px; border-radius: 50%; border: 0; background: var(--card); box-shadow: var(--shadow); font-size: 24px; line-height: 1; }
 .np-in h2 { font-size: 34px; font-style: italic; margin: 0 48px 8px 0; }
 .np-in h3 { font-size: 21px; margin: 34px 0 12px; }
 .np-in > p { font-size: 16px; line-height: 1.55; }
-.np-send { margin-top: 18px; padding: 16px 18px; border-radius: 12px; background: var(--card); box-shadow: var(--shadow); }
-.np-send > p:first-child { margin: 0 0 10px; font: 500 19px/1.3 var(--serif); }
-.np-send small { display: block; margin-top: 12px; font-size: 13.5px; line-height: 1.45; color: var(--ink-soft); }
-.np-send .again { background: none; color: var(--rose-deep); border: 1.5px solid currentColor; }
-.send-msg:empty { display: none; } .send-msg { margin: 12px 0 0; } .send-msg button { border: 0; background: none; padding: 6px 0; color: var(--rose-deep); font-weight: 600; text-decoration: underline; }
+.np-bar { position: sticky; bottom: 0; z-index: 2; background: var(--card); box-shadow: 0 -6px 24px rgba(80, 50, 30, .16); padding: 12px 20px calc(12px + var(--safe-b)); }
+.np-bar.waiting { border-top: 3px solid var(--rose-deep); }
+.np-bar-in { max-width: 620px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+.np-bar p { margin: 0; } .np-bar-in b { display: block; font: 500 18px/1.25 var(--serif); } .np-bar small { display: block; margin-top: 2px; font-size: 13.5px; line-height: 1.35; color: var(--ink-soft); }
+.np-bar .send { flex: none; min-height: 48px; font-size: 16px; }
+.np-bar .send.quiet { background: none; color: var(--rose-deep); border: 1.5px solid currentColor; } .np-bar .send:disabled { opacity: .5; }
+.np-how { position: relative; max-width: 620px; margin: 0 auto; padding: 6px 0; font-size: 16px; line-height: 1.5; }
+.np-how h3 { margin: 0 44px 8px 0; font-size: 21px; } .np-how ol { margin: 0 0 10px; padding-left: 22px; } .np-how li { padding: 5px 0; } .np-how .got { margin-left: 10px; overflow-wrap: anywhere; }
+.np-how > p { font-size: 14px; color: var(--ink-soft); }
+.np-how .x { position: absolute; top: 0; right: 0; width: 36px; height: 36px; border: 0; border-radius: 50%; background: var(--paper); font-size: 22px; line-height: 1; }
+.np-how .get, .np-how .sent { min-height: 40px; border-radius: 999px; padding: 6px 18px; font-weight: 600; border: 1.5px solid var(--rose-deep); background: none; color: var(--rose-deep); }
+.np-how .get, .np-how .sent.on { background: var(--rose-deep); color: #fff; }
+.np-how .copy { border: 0; background: none; padding: 4px 0; color: var(--rose-deep); font-weight: 600; text-decoration: underline; }
+.np-note-msg { margin: 10px 0 0; font-weight: 500; color: var(--rose-deep); } .np-note-msg:empty { display: none; }
+.mem-wait { margin: 6px 0 0; font-size: 14px; color: var(--ink-soft); } .mem-send { border: 0; background: none; padding: 6px 2px; font-weight: 600; color: var(--rose-deep); text-decoration: underline; }
+.lightbox .mem-wait, .skyview .mem-wait { color: #d9cdbd; } .lightbox .mem-send, .skyview .mem-send { color: #f8d9c8; }
 .np-moment .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .np-moment input[type=date] { min-height: 46px; font-family: var(--sans); font-size: 16px; }
 .np-note-done { margin-top: 10px; }
@@ -779,7 +790,7 @@ body.notes-unsaved::after { content: "This device isn't letting the map save you
 .np-more { margin-top: 14px; min-height: 40px; border: 1.5px solid var(--rose-deep); border-radius: 999px; padding: 6px 18px; background: none; color: var(--rose-deep); font-weight: 600; }
 
 /* fixing one photo's date or place (fixphoto.js) */
-.fix-page { position: fixed; inset: 0; z-index: 46; display: flex; flex-direction: column; gap: 10px; width: 100%; padding: calc(14px + env(safe-area-inset-top, 0px)) max(16px, calc(50vw - 420px)) calc(14px + var(--safe-b)); background: var(--paper); overflow: auto; animation: fadeIn .25s ease; }
+.fix-page { position: fixed; inset: 0; z-index: 47; display: flex; flex-direction: column; gap: 10px; width: 100%; padding: calc(14px + env(safe-area-inset-top, 0px)) max(16px, calc(50vw - 420px)) calc(14px + var(--safe-b)); background: var(--paper); overflow: auto; animation: fadeIn .25s ease; }
 .fix-page[hidden] { display: none; }
 .fix-page header { display: flex; align-items: center; gap: 14px; }
 .fix-page header > div { flex: 1; min-width: 0; }

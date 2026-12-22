@@ -6,10 +6,12 @@
 // a change (site.notes.merged[device] >= the change's time) the local copy is dropped.
 //
 // Keys: t:<trip> memory, title · p:<photo> memory, hide, place, date · s:<place or sky> memory · m:<id> moment · #note note
-import * as C from './crypto.js?v=1ec3511362';
+import * as C from './crypto.js?v=e7a7b6a1c5';
 
 const BEGIN = '-----BEGIN MAP NOTES-----', END = '-----END MAP NOTES-----';
 const LIMIT = { memory: 20000, title: 200, note: 20000 };
+// A phone hands the file to its share menu; a computer gets steps for attaching it to an email.
+const PHONE = matchMedia('(pointer: coarse)').matches, DEVICE = PHONE ? 'phone' : 'computer';
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 export function createNotes({ D, meta, key, esc, dayLong, media, onChange, go, fix }) {
@@ -117,19 +119,22 @@ export function createNotes({ D, meta, key, esc, dayLong, media, onChange, go, f
   // ---------------------------------------------------------------- the box under a trip, photo, place or sky
   const PEN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-5L16 4l4 4L9 19zM14 6l4 4"/></svg>';
   const PIN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.5-7-11.5a7 7 0 0 1 14 0C19 14.5 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.3"/></svg>';
+  const pending = (id) => Object.values(E.edits[id] || {}).some((x) => x.t > E.sent);
   function inner(id) {
     const text = value(id, 'memory'), mine = !!E.edits[id]?.memory, hid = id[0] === 'p' && value(id, 'hide');
-    if (hid) return `<p class="mem-by">Left out of the map from the next time you open it.</p><button type="button" class="mem-back">Put it back</button>`;
+    if (hid) return `<p class="mem-by">Left out of the map from the next time you open it.</p><button type="button" class="mem-back">Put it back</button>${pending(id) ? `<p class="mem-wait">Not sent to ${esc(to)} yet. <button type="button" class="mem-send">Send…</button></p>` : ''}`;
     return `${text ? `<p class="mem-by">${mine || !who.from ? 'You remember' : `${esc(who.from)} remembers`}</p><p class="mem-text">${esc(text)}</p>` : ''}
-      <button type="button" class="mem-edit">${PEN}${text ? 'Change' : 'Add your memory'}</button>${id[0] === 'p' ? `<button type="button" class="mem-fix">${PIN}Fix the date or place</button>` : ''}`;
+      <button type="button" class="mem-edit">${PEN}${text ? 'Change' : 'Add your memory'}</button>${id[0] === 'p' ? `<button type="button" class="mem-fix">${PIN}Fix the date or place</button>` : ''}${pending(id) ? `<p class="mem-wait">Not sent to ${esc(to)} yet. <button type="button" class="mem-send">Send…</button></p>` : ''}`;
   }
   const box = (id) => `<div class="mem" data-mem="${esc(id)}">${inner(id)}</div>`;
   function wire(root) {
     for (const el of root.querySelectorAll('.mem')) {
       const id = el.dataset.mem;
       const show = () => { el.classList.remove('open'); el.innerHTML = inner(id); hook(); };
+      el.redraw = show;
       const hook = () => {
         el.querySelector('.mem-edit')?.addEventListener('click', edit);
+        el.querySelector('.mem-send')?.addEventListener('click', () => open());
         el.querySelector('.mem-fix')?.addEventListener('click', () => openFix(id));
         el.querySelector('.mem-back')?.addEventListener('click', () => { put(id, 'hide', false); show(); });
       };
@@ -179,17 +184,13 @@ export function createNotes({ D, meta, key, esc, dayLong, media, onChange, go, f
   }
   const FORM = ['title', 'date', 'place', 'memory'];
   const draft = () => { const f = page.querySelector('.np-moment'); return f && FORM.map((k) => f.elements[k].value); };
-  async function open(fresh = false) {
+  function open(fresh = false) {
     const mine = changed().sort((a, b) => Math.max(...Object.values(E.edits[b]).map((x) => x.t)) - Math.max(...Object.values(E.edits[a]).map((x) => x.t)));
-    const n = unsent(), b = mine.length ? await bundle() : null; // ready before the tap: the share sheet must open at once
     const lostOnes = lost(), shortDay = (l) => new Date(`${l.slice(0, 10)}T12:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
     const top = page.scrollTop, was = page.hidden, half = was || fresh ? null : draft(); // a half-written moment survives a redraw
     page.innerHTML = `<div class="np-in"><button class="x" aria-label="Close">×</button>
       <h2>Your side of the story</h2>
-      <p>Open any trip, picture or place on the map and tap “Add your memory”. What you write shows here on your ${matchMedia('(pointer: coarse)').matches ? 'phone' : 'device'} right away. Send it to ${esc(to)} and it becomes part of the map for both of you.</p>
-      ${n ? `<div class="np-send"><p>${n} ${n > 1 ? 'things' : 'thing'} to send to ${esc(to)}</p><button class="send">Send to ${esc(to)}</button><p class="send-msg" role="status"></p>
-        <small>Please send them the same day if you can. Until then they're only on this device, and some phones clear a website's notes after a week.</small></div>`
-      : mine.length ? `<div class="np-send done"><p>All sent to ${esc(to)}.</p><button class="send again">Send again</button><p class="send-msg" role="status"></p></div>` : ''}
+      <p>Open any trip, picture or place on the map and tap “Add your memory”. What you write shows on this ${DEVICE} right away. <b>${esc(to)} gets it when you press “Send to ${esc(to)}”</b> at the bottom of this page.</p>
       <h3>Add a moment that's missing</h3>
       <form class="np-moment"><label>What was it?<input name="title" type="text" maxlength="200" required autocomplete="off"></label>
         <div class="two"><label>When?<input name="date" type="date" required></label><label>Where?<input name="place" type="text" maxlength="200" autocomplete="off"></label></div>
@@ -197,17 +198,19 @@ export function createNotes({ D, meta, key, esc, dayLong, media, onChange, go, f
         <button type="submit">Add this moment</button></form>
       <h3>A note just for ${esc(to)}</h3>
       <textarea class="np-note" rows="3" maxlength="${LIMIT.note}" aria-label="A note just for ${esc(to)}" placeholder="Something to fix, or anything else. It won't show on the map."></textarea>
-      <button class="np-note-done">Done</button>
+      <button class="np-note-done">Save note</button><p class="np-note-msg" role="status"></p>
       ${lostOnes.length ? `<h3>Do you know where these were?</h3><p>${lostOnes.length.toLocaleString()} ${lostOnes.length > 1 ? "pictures aren't" : "picture isn't"} on the map yet. Tap any you remember, and put it where it belongs.</p>
         <div class="np-grid">${lostOnes.slice(0, showing).map((p) => `<button data-pid="${esc(p.id)}" aria-label="Place this picture"><img alt=""><span>${p.undated ? 'no date' : esc(shortDay(p.local))}</span></button>`).join('')}</div>${lostOnes.length > showing ? '<button class="np-more">Show more</button>' : ''}` : ''}
       ${mine.length ? `<h3>What you've added</h3><ul class="np-list">${mine.map((id) => { const [h, d] = describe(id); return `<li data-id="${esc(id)}">${id[0] === 'p' ? '<img alt="">' : ''}<div><b>${esc(h)}</b><span>${esc(d)}</span></div>
-        ${id === '#note' || id[0] === 'm' || E.edits[id].hide?.v ? '' : '<button class="see">Open</button>'}<button class="undo">Undo</button></li>`; }).join('')}</ul>` : ''}</div>`;
+        ${id === '#note' || id[0] === 'm' || E.edits[id].hide?.v ? '' : '<button class="see">Open</button>'}<button class="undo">Undo</button></li>`; }).join('')}</ul>` : ''}</div>
+      <div class="np-bar"></div>`;
+    how = false;
+    drawBar();
     page.hidden = false;
     page.scrollTop = was ? 0 : top;
     const q = (s) => page.querySelector(s);
     q('.x').onclick = close;
     if (was) q('.x').focus();
-    if (b) q('.send').onclick = () => send(b, q('.send-msg'));
     const f = q('.np-moment');
     f.onsubmit = (ev) => {
       ev.preventDefault();
@@ -221,7 +224,10 @@ export function createNotes({ D, meta, key, esc, dayLong, media, onChange, go, f
     const note = q('.np-note');
     note.value = value('#note', 'note');
     note.oninput = () => put('#note', 'note', note.value.trim());
-    q('.np-note-done').onclick = () => open();
+    q('.np-note-done').onclick = () => {
+      open();
+      if (value('#note', 'note')) q('.np-note-msg').textContent = `Saved on this ${DEVICE}. To get it to ${to}, press “Send to ${to}” below.`;
+    };
     page.querySelectorAll('.np-grid button').forEach((b) => {
       media(b.dataset.pid, 't').then((u) => { b.querySelector('img').src = u; }).catch(() => {});
       b.onclick = () => openFix(`p:${b.dataset.pid}`, () => { if (!page.hidden) open(); });
@@ -256,25 +262,67 @@ export function createNotes({ D, meta, key, esc, dayLong, media, onChange, go, f
     for (const e of Object.values(E.edits)) for (const x of Object.values(e)) if (x.t <= upTo) x.s = 1;
     save();
     badge();
+    document.querySelectorAll('.mem:not(.open)').forEach((el) => el.redraw?.()); // no more "not sent yet"
   }
-  async function send(b, msg) {
-    if (E.last !== b.upTo) b = await bundle(); // the note was edited since this page was drawn
-    if (navigator.canShare?.({ files: [b.file] })) {
+  // The bar at the bottom of the page: always there, always saying whether it's been sent.
+  let ready = null, how = false;
+  function drawBar() {
+    const bar = page.querySelector('.np-bar');
+    if (!bar) return;
+    const n = unsent(), any = changed().length;
+    ready = null;
+    if (any) bundle().then((b) => { if (b.upTo === E.last) ready = b; }); // made ahead: a phone only opens its share menu straight from a tap
+    if (how && any) return;
+    bar.className = `np-bar${n ? ' waiting' : ''}`;
+    bar.innerHTML = `<div class="np-bar-in"><p role="status">${n ? `<b>${n} ${n > 1 ? 'things' : 'thing'} not sent to ${esc(to)} yet</b><small>Until you send, it's only on this ${DEVICE}. Best to send the same day.</small>`
+      : any ? `<b>All sent to ${esc(to)}</b>` : `<b>Nothing to send yet</b><small>Add a memory, a fix or a note first.</small>`}</p>
+      <button class="send${n ? '' : ' quiet'}"${any ? '' : ' disabled'}>${any && !n ? 'Send again' : `Send to ${esc(to)}`}</button></div>`;
+    bar.querySelector('.send').onclick = send;
+  }
+  async function send() {
+    const b = ready?.upTo === E.last ? ready : await bundle();
+    if (PHONE && navigator.canShare?.({ files: [b.file] })) {
       try { await navigator.share({ files: [b.file] }); markSent(b.upTo); return open(); } catch (e) {
-        if (e.name === 'AbortError') return; // closed the share sheet: nothing was sent
+        if (e.name === 'AbortError') return; // closed the share menu: nothing was sent
       }
     }
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(b.file);
-    a.download = b.file.name;
-    a.click();
-    msg.innerHTML = `Saved to your downloads as <b>${esc(b.file.name)}</b>. Attach it to an email or a text to ${esc(to)}. <button>I've sent it</button>`;
-    msg.querySelector('button').onclick = () => { markSent(b.upTo); open(); };
+    steps();
+  }
+  // On a computer (or a phone that can't share a file): she sends it herself, one plain step at a time.
+  function steps() {
+    how = true;
+    const bar = page.querySelector('.np-bar');
+    bar.className = 'np-bar waiting how';
+    bar.innerHTML = `<div class="np-how"><button class="x" aria-label="Close">×</button><h3>Send it to ${esc(to)} from this ${DEVICE}</h3>
+      <ol><li><button class="get">Download the file</button><span class="got" role="status"></span></li>
+        <li>Open your email, start a message to ${esc(to)}, and <b>attach that file</b>.</li>
+        <li>Send the email, then press <button class="sent">I've sent it</button></li></ol>
+      <p>No attachment? <button class="copy">Copy it as text</button> and paste that into the email or a message instead. It looks like gibberish because it's locked; ${esc(to)}'s copy of the map can read it.</p></div>`;
+    const q = (x) => bar.querySelector(x);
+    let upTo = 0; // what she actually took with her
+    const took = (b) => { upTo = b.upTo; q('.sent').classList.add('on'); };
+    q('.get').onclick = async () => {
+      const b = await bundle(), a = document.createElement('a');
+      a.href = URL.createObjectURL(b.file); a.download = b.file.name; a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+      took(b);
+      q('.got').innerHTML = `It's in your Downloads folder: <b>${esc(b.file.name)}</b>`;
+    };
+    q('.copy').onclick = async () => {
+      const b = await bundle();
+      try { await navigator.clipboard.writeText(await b.file.text()); took(b); q('.copy').textContent = 'Copied. Now paste it'; } catch { q('.copy').textContent = "This browser won't copy it. Please use the file"; }
+    };
+    q('.sent').onclick = () => {
+      if (!upTo) { q('.got').textContent = 'Download the file first, or copy the text.'; return; }
+      markSent(upTo); open();
+    };
+    q('.x').onclick = () => { how = false; drawBar(); };
+    q('.get').focus();
   }
 
   // ---------------------------------------------------------------- the link on the title card, and moments she's added
   let link = null;
-  function badge() { if (link) { const n = unsent(); link.innerHTML = `Your side${n ? ` <i>${n} to send</i>` : ''}`; } }
+  function badge() { drawBar(); if (link) { const n = unsent(); link.innerHTML = `Your side${n ? ` <i>${n} to send</i>` : ''}`; } }
   function setLink(el) { link = el; el.hidden = false; badge(); }
   function allMoments() {
     const out = new Map(moments);

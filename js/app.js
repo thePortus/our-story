@@ -1,13 +1,13 @@
 import * as maplibregl from '../vendor/maplibre/maplibre-gl.mjs';
-import { makeStyle } from './mapstyle.js?v=1ec3511362';
-import * as C from './crypto.js?v=1ec3511362';
-import { createDashboard } from './dashboard.js?v=1ec3511362';
-import { createExtras } from './extras.js?v=1ec3511362';
-import { createSky } from './sky.js?v=1ec3511362';
-import { createNotes } from './notes.js?v=1ec3511362';
-import { createPhotoFix } from './fixphoto.js?v=1ec3511362';
-import { createRelive, stopsFor } from './relive.js?v=1ec3511362';
-import { createSlideshow } from './slideshow.js?v=1ec3511362';
+import { makeStyle } from './mapstyle.js?v=e7a7b6a1c5';
+import * as C from './crypto.js?v=e7a7b6a1c5';
+import { createDashboard } from './dashboard.js?v=e7a7b6a1c5';
+import { createExtras } from './extras.js?v=e7a7b6a1c5';
+import { createSky } from './sky.js?v=e7a7b6a1c5';
+import { createNotes } from './notes.js?v=e7a7b6a1c5';
+import { createPhotoFix } from './fixphoto.js?v=e7a7b6a1c5';
+import { createRelive, stopsFor } from './relive.js?v=e7a7b6a1c5';
+import { createSlideshow } from './slideshow.js?v=e7a7b6a1c5';
 
 // ------------------------------------------------------------------ helpers
 const $ = (s, el = document) => el.querySelector(s);
