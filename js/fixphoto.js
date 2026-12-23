@@ -1,7 +1,7 @@
 // "Fix the date or place": a page for one photo, with a date, a time and a map to put the pin on.
 // It only collects the answer; notes.js keeps it and sends it. Nothing typed or tapped here leaves the device.
 import * as maplibregl from '../vendor/maplibre/maplibre-gl.mjs';
-import { makeStyle } from './mapstyle.js?v=e7a7b6a1c5';
+import { makeStyle } from './mapstyle.js?v=a27ab9219f';
 
 const round = (x) => Math.round(x * 1e5) / 1e5;
 

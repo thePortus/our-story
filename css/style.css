@@ -809,3 +809,42 @@ body.notes-unsaved::after { content: "This device isn't letting the map save you
 .fix-page footer .fix-cancel { border-color: currentColor; }
 @media (min-width: 721px) { .fix-where { display: flex; align-items: end; justify-content: space-between; gap: 16px; } .fix-where select { width: 300px; } }
 .fix-map .maplibregl-ctrl-top-right { top: 0; } .fix-map .maplibregl-ctrl-bottom-right { bottom: 0; }
+
+/* ---------- the ending: everywhere we've been, then our picture and the last words (ending.js) */
+.title-card, .controls { transition: opacity .8s ease; }
+body.ending-on .title-card, body.ending-on .controls { opacity: 0; pointer-events: none; }
+body.ending-on .otd { display: none; }
+.ending { position: absolute; z-index: 6; inset: 0 0 calc(var(--timeline-h) + var(--safe-b)); pointer-events: none; }
+.ending.said { pointer-events: auto; }
+.e-wash { position: absolute; inset: 0; opacity: 0; transition: opacity 2s ease;
+  background: linear-gradient(to right, rgba(251, 243, 228, 0) 48%, rgba(251, 243, 228, .9) 64%, rgba(251, 243, 228, .97)); }
+.ending.said .e-wash { opacity: 1; }
+.e-when { position: absolute; right: 7vw; top: 50%; transform: translateY(-50%); width: 34vw; margin: 0; text-align: center; opacity: 0; transition: opacity .8s ease;
+  font: 600 clamp(34px, 3.8vw, 58px)/1.1 var(--hand); color: var(--rose-deep); text-shadow: 0 0 14px #fffaf0, 0 0 6px #fffaf0, 0 0 2px #fffaf0; }
+.ending.drawing .e-when { opacity: 1; }
+.e-body { position: absolute; right: 5vw; top: 50%; width: min(38vw, 540px); max-height: calc(100% - 32px); overflow: auto; padding: 14px 10px; transform: translateY(-50%);
+  text-align: center; visibility: hidden; }
+.ending.said .e-body { visibility: visible; }
+.e-body > * { opacity: 0; }
+.ending.said .e-body > * { animation: endIn 1.6s ease forwards; }
+.ending.said .e-days { animation-delay: 1.2s; } .ending.said .e-words { animation-delay: 2.4s; }
+.ending.said .e-sig { animation-delay: 3.6s; } .ending.said .e-acts { animation-delay: 4.6s; }
+@keyframes endIn { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; } }
+.e-photo { display: inline-block; padding: 9px 9px 26px; background: #fffaf0; box-shadow: 0 16px 44px rgba(80, 45, 25, .3); rotate: -1.6deg; }
+.e-photo[hidden] { display: none; }
+.e-photo img { display: block; max-width: 100%; max-height: 42vh; }
+.e-days { margin: 18px 0 0; font: 27px/1.15 var(--hand); color: var(--rose); }
+.e-days b { font: 600 1.15em/1 var(--serif); font-variant-numeric: tabular-nums; }
+.e-words p { font: italic 500 clamp(21px, 1.9vw, 29px)/1.35 var(--serif); margin: 14px 0 0; text-wrap: balance; }
+.e-sig { font: 32px/1.1 var(--hand); color: var(--rose-deep); margin: 10px 0 0; }
+.e-acts { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 20px; }
+.e-acts button { border: 0; border-radius: 999px; padding: 10px 18px; font-weight: 500; background: rgba(60, 40, 20, .08); }
+.e-acts .again { background: var(--rose); color: #fff; }
+@media (max-width: 720px) {
+  .e-wash { background: linear-gradient(to bottom, rgba(251, 243, 228, 0) 26%, rgba(251, 243, 228, .92) 44%, rgba(251, 243, 228, .98)); }
+  .e-when { left: 0; right: 0; width: auto; top: 58%; }
+  .e-body { left: 16px; right: 16px; width: auto; top: auto; bottom: 6px; max-height: 70%; padding: 10px 6px; transform: none; }
+  .e-photo { padding: 6px 6px 18px; } .e-photo img { max-height: 22vh; }
+  .e-days { font-size: 23px; margin-top: 10px; } .e-words p { font-size: 19px; margin-top: 8px; } .e-sig { font-size: 27px; margin-top: 6px; } .e-acts { margin-top: 12px; }
+}
+@media (prefers-reduced-motion: reduce) { .ending.said .e-body > * { animation: none; opacity: 1; } }

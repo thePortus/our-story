@@ -1,13 +1,14 @@
 import * as maplibregl from '../vendor/maplibre/maplibre-gl.mjs';
-import { makeStyle } from './mapstyle.js?v=e7a7b6a1c5';
-import * as C from './crypto.js?v=e7a7b6a1c5';
-import { createDashboard } from './dashboard.js?v=e7a7b6a1c5';
-import { createExtras } from './extras.js?v=e7a7b6a1c5';
-import { createSky } from './sky.js?v=e7a7b6a1c5';
-import { createNotes } from './notes.js?v=e7a7b6a1c5';
-import { createPhotoFix } from './fixphoto.js?v=e7a7b6a1c5';
-import { createRelive, stopsFor } from './relive.js?v=e7a7b6a1c5';
-import { createSlideshow } from './slideshow.js?v=e7a7b6a1c5';
+import { makeStyle } from './mapstyle.js?v=a27ab9219f';
+import * as C from './crypto.js?v=a27ab9219f';
+import { createDashboard } from './dashboard.js?v=a27ab9219f';
+import { createExtras } from './extras.js?v=a27ab9219f';
+import { createSky } from './sky.js?v=a27ab9219f';
+import { createEnding } from './ending.js?v=a27ab9219f';
+import { createNotes } from './notes.js?v=a27ab9219f';
+import { createPhotoFix } from './fixphoto.js?v=a27ab9219f';
+import { createRelive, stopsFor } from './relive.js?v=a27ab9219f';
+import { createSlideshow } from './slideshow.js?v=a27ab9219f';
 
 // ------------------------------------------------------------------ helpers
 const $ = (s, el = document) => el.querySelector(s);
@@ -128,6 +129,7 @@ function bboxOf(ps) {
   for (const p of ps) { w = Math.min(w, p.lon); e = Math.max(e, p.lon); s = Math.min(s, p.lat); n = Math.max(n, p.lat); }
   return [[w, s], [e, n]];
 }
+const median = (v) => { v.sort((a, b) => a - b); return v[v.length >> 1]; };
 function index() {
   D.photos.forEach((p, i) => { p.i = i; S.photos.set(p.id, p); });
   for (const t of D.trips) {
@@ -136,7 +138,8 @@ function index() {
     if (!t.located.length) continue;
     if (t.route) t.track = expandTrack(t.route);
     t.bounds = bboxOf([...t.located, ...(t.track || []).map(([lon, lat]) => ({ lon, lat }))]);
-    t.center = [(t.bounds[0][0] + t.bounds[1][0]) / 2, (t.bounds[0][1] + t.bounds[1][1]) / 2];
+    // Where most of its photos are, not the middle of its bounds: a trip with a flight in it would land in the ocean.
+    t.center = [median(t.located.map((p) => p.lon)), median(t.located.map((p) => p.lat))];
     S.trips.set(t.id, t);
   }
   const hb = D.site.home_bounds;
@@ -551,6 +554,10 @@ function onMapLoad() {
   S.relive = createRelive({ map, esc, media, fc, line, greatCircle, isMobile, reduceMotion,
     music: { on: (song) => { if (song) playSong(song, { restart: true }); }, off: (song) => { if (song && SONG.cur === song && !S.playing) stopSong(); } },
     onClose: (t) => { if (t) showTrip(t, { fly: false }); } });
+  S.ending = createEnding({ D, map, esc, line, fc, greatCircle, km, isMobile, reduceMotion,
+    photo: () => fileUrl('m/welcome.webp', 'm/welcome.bin', 'image/webp'),
+    sleep: (ms) => sleepTok(ms, S.playToken), onAgain: () => startPlay(true),
+    onClose: () => { if (!S.playing) stopSong(3000); } });
   const zoomClass = () => $('#map').classList.toggle('far', map.getZoom() < 4.5);
   map.on('zoom', zoomClass); zoomClass();
   window.addEventListener('resize', schedule);
@@ -1065,6 +1072,7 @@ function buildTimeline() {
   tip.className = 'tip on-line'; tip.hidden = true; tip.style.position = 'fixed';
   document.body.append(tip);
   S.x?.markTimeline($('#track'), S.seq, tip);
+  $('#track').append(endingHeart(tip));
   $$('.tick').forEach((b) => {
     const t = S.seq[+b.dataset.i];
     b.addEventListener('click', () => { stopPlay(); showTrip(t); });
@@ -1077,6 +1085,23 @@ function buildTimeline() {
     });
     b.addEventListener('mouseleave', () => { tip.hidden = true; });
   });
+}
+// A last heart on the timeline goes straight to the ending: the whole story takes a while.
+function endingHeart(tip) {
+  const b = document.createElement('button');
+  b.className = 'mstone anniv finale';
+  b.setAttribute('aria-label', 'The ending');
+  b.textContent = '♥';
+  b.addEventListener('click', () => { tip.hidden = true; jumpToEnding(); });
+  b.addEventListener('mouseenter', () => {
+    const r = b.getBoundingClientRect();
+    tip.innerHTML = 'The ending<small>everywhere, so far</small>';
+    tip.hidden = false;
+    tip.style.left = `${Math.min(window.innerWidth - tip.offsetWidth / 2 - 8, r.left + r.width / 2)}px`;
+    tip.style.top = `${r.top - 6}px`;
+  });
+  b.addEventListener('mouseleave', () => { tip.hidden = true; });
+  return b;
 }
 function updateTimeline() {
   $$('.tick').forEach((b, i) => { b.classList.toggle('active', i === S.current); b.classList.toggle('past', S.current >= 0 && i < S.current); });
@@ -1116,6 +1141,7 @@ async function startPlay(fromStart = false) {
 }
 
 async function playLoop(fromStart) {
+  S.ending?.close();
   const from = S.shown; // what's on screen now: the story starts here (the welcome note always starts at the beginning)
   closeLightbox();
   $('#drawer').hidden = true;
@@ -1168,9 +1194,28 @@ async function playLoop(fromStart) {
     }
     prev = t;
   }
+  await playEnding(tok);
+}
+
+// The last stop: back out to everywhere we've been, then the last words (ending.js). The song that's on plays out.
+async function playEnding(tok) {
+  S.shown = null; S.current = -1; updateTimeline();
+  $('#postcard').hidden = true;
+  setRoute(null); setHash({});
+  const stops = storyList().filter((t) => t.kind !== 'sky' && !t.upcoming && (t.kind !== 'local' || t.id === D.site.story_start));
+  if (!(await S.ending.play(stops, () => tok === S.playToken))) return;
   S.playing = false;
   document.body.classList.remove('playing');
-  stopSong(4000);
+  SONG.list = null;
+}
+async function jumpToEnding() {
+  if (!S.ready) return;
+  stopPlay();
+  closeLightbox(); closePanel(); $('#drawer').hidden = true; S.dash?.close();
+  S.playing = true;
+  playStory();
+  document.body.classList.add('playing');
+  try { await playEnding(++S.playToken); } catch (e) { console.error(e); stopPlay(); }
 }
 
 // A night in the story: fly to the place, then its sky opens over the map.
@@ -1195,13 +1240,14 @@ async function playSky(t, prev, tok) {
 }
 
 function stopPlay() {
-  if (!S.playing) return;
+  if (!S.playing) { S.ending?.close(); return; }
   S.playing = false;
   S.playToken++;
   S.cancelSleep?.();
   stopSong();
   hideMontage();
   S.sky?.close();
+  S.ending?.close();
   document.body.classList.remove('playing');
   map.stop();
   map.getSource('journey')?.setData(fc([]));
@@ -1373,12 +1419,17 @@ function wireUI() {
     if (Math.abs(dx) > 50) stepLB(dx < 0 ? 1 : -1);
   });
   window.addEventListener('hashchange', () => { stopPlay(); $('#postcard').hidden = true; routeFromHash(false); });
+  // Tapping anything but the last words (or the music) puts the ending away.
+  document.addEventListener('click', (e) => {
+    if (S.ending?.isOpen && !S.playing && !e.target.closest('.e-body, .finale, #btn-music, .tracks')) S.ending.close();
+  }, true);
   document.addEventListener('keydown', (e) => {
     if (e.target.closest('input, textarea')) return;
     if (S.x?.isOpen || S.relive?.isOpen || S.sky?.isOpen || S.notes?.isOpen) return;
     const lb = !$('#lightbox').hidden;
     if (e.key === 'Escape') {
       if (S.placing) return cancelPlacing();
+      if (S.ending?.isOpen) return stopPlay();
       if (lb) return closeLightbox();
       if (!$('#panel').hidden) { closePanel(); setRoute(null); return; }
       if (S.dash?.isOpen) return S.dash.close();
