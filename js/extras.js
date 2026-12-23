@@ -23,7 +23,7 @@ function kmBetween(a, b) {
   return 2 * R * Math.asin(Math.sqrt(x));
 }
 
-export function createExtras({ D, S, esc, media, imgTag, hydrate, lightbox, showTrip, music, openSky, moments = [], from }) {
+export function createExtras({ D, S, esc, media, imgTag, hydrate, lightbox, showTrip, music, openSky, moments = [], signer }) {
   const $ = (s, r = document) => r.querySelector(s);
   const dated = D.photos.filter((p) => !p.undated).sort((a, b) => a.t - b.t);
   const still = (p) => !p.video;
@@ -75,7 +75,7 @@ export function createExtras({ D, S, esc, media, imgTag, hydrate, lightbox, show
   setMoments(moments);
   function openMoment(m) {
     openSheet('moment', `<div class="mo-card"><p class="eyebrow">${esc([dayLong(m.date), m.place].filter(Boolean).join(' · '))}</p><h2>${esc(m.title)}</h2>
-      ${m.memory ? `<p class="mem-text">${esc(m.memory)}</p>` : ''}${from ? `<p class="sig">${esc(from)}</p>` : ''}</div>`);
+      ${m.memory ? `<p class="mem-text">${esc(m.memory)}</p>` : ''}${signer?.(m) ? `<p class="sig">${esc(signer(m))}</p>` : ''}</div>`);
   }
 
   function openMilestone(m) {

@@ -5,8 +5,11 @@
 // A file always holds everything this device still has, so a lost message costs nothing. Once a published map includes
 // a change (site.notes.merged[device] >= the change's time) the local copy is dropped.
 //
+// Two people can remember the same thing: `memory` is hers and `mine` is the keeper's, shown one above the other. A device
+// writes its own side only. site.notes.mine lists the keeper's devices; every other device is hers.
+//
 // Keys: t:<trip> memory, title · p:<photo> memory, hide, place, date · s:<place or sky> memory · m:<id> moment · #note note
-import * as C from './crypto.js?v=477f8793b8';
+import * as C from './crypto.js?v=e8533e3da8';
 
 const BEGIN = '-----BEGIN MAP NOTES-----', END = '-----END MAP NOTES-----';
 const LIMIT = { memory: 20000, title: 200, note: 20000 };
@@ -23,6 +26,8 @@ export function createNotes({ D, meta, key, esc, dayLong, media, onChange, go, f
   const origin = new Map(); // what the published map says, to undo back to
   let E = { v: 1, dev: '', last: 0, sent: 0, edits: {} };
 
+  const keeper = () => !!who.mine?.includes(E.dev);
+  const prop = (f) => (f === 'hide' ? 'hidden' : f === 'memory' && keeper() ? 'mine' : f); // where a photo or trip holds it
   const target = (id) => ({ t: trips, p: photos, s: places }[id[0]]?.get(id.slice(2)));
   function base(id, f) {
     if (id === '#note') return '';
@@ -30,7 +35,7 @@ export function createNotes({ D, meta, key, esc, dayLong, media, onChange, go, f
     if (f === 'place') { const p = raw(id); return p?.lat != null ? { lat: p.lat, lon: p.lon } : null; }
     if (f === 'date') { const p = raw(id); return p && !p.undated ? { d: p.local.slice(0, 10), t: p.notime ? '' : p.local.slice(11, 16) } : null; }
     const k = `${id}/${f}`;
-    if (!origin.has(k)) origin.set(k, target(id)?.[f === 'hide' ? 'hidden' : f] || (f === 'hide' ? false : ''));
+    if (!origin.has(k)) origin.set(k, target(id)?.[prop(f)] || (f === 'hide' ? false : ''));
     return origin.get(k);
   }
   // A photo as published, from before any of her fixes touched it.
@@ -78,7 +83,7 @@ export function createNotes({ D, meta, key, esc, dayLong, media, onChange, go, f
   function apply(id) {
     const x = target(id), e = E.edits[id] || {};
     if (!x) return;
-    for (const f of ['memory', 'title']) if (e[f] || origin.has(`${id}/${f}`)) x[f] = value(id, f);
+    for (const f of ['memory', 'title']) if (e[f] || origin.has(`${id}/${f}`)) x[prop(f)] = value(id, f);
     if (id[0] === 'p' && (e.place || e.date || raws.has(id))) applyFix(id, x, e);
   }
   // Her pin and date, shown here right away. The photo joins its new day once it's published.
@@ -123,7 +128,9 @@ export function createNotes({ D, meta, key, esc, dayLong, media, onChange, go, f
   function inner(id) {
     const text = value(id, 'memory'), mine = !!E.edits[id]?.memory, hid = id[0] === 'p' && value(id, 'hide');
     if (hid) return `<p class="mem-by">Left out of the map from the next time you open it.</p><button type="button" class="mem-back">Put it back</button>${pending(id) ? `<p class="mem-wait">Not sent to ${esc(to)} yet. <button type="button" class="mem-send">Send…</button></p>` : ''}`;
-    return `${text ? `<p class="mem-by">${mine || !who.from ? 'You remember' : `${esc(who.from)} remembers`}</p><p class="mem-text">${esc(text)}</p>` : ''}
+    const [me, them] = keeper() ? [who.to, who.from] : [who.from, who.to], theirs = target(id)?.[keeper() ? 'memory' : 'mine'];
+    const said = (by, words) => (words ? `<p class="mem-by">${by}</p><p class="mem-text">${esc(words)}</p>` : '');
+    return `${said(them ? `${esc(them)} remembers` : 'A memory', theirs)}${said(mine || !me ? 'You remember' : `${esc(me)} remembers`, text)}
       <button type="button" class="mem-edit">${PEN}${text ? 'Change' : 'Add your memory'}</button>${id[0] === 'p' ? `<button type="button" class="mem-fix">${PIN}Fix the date or place</button>` : ''}${pending(id) ? `<p class="mem-wait">Not sent to ${esc(to)} yet. <button type="button" class="mem-send">Send…</button></p>` : ''}`;
   }
   const box = (id) => `<div class="mem" data-mem="${esc(id)}">${inner(id)}</div>`;
@@ -217,7 +224,7 @@ export function createNotes({ D, meta, key, esc, dayLong, media, onChange, go, f
       const v = Object.fromEntries(FORM.map((k) => [k, f.elements[k].value.trim()]));
       if (!v.title || !v.date) return;
       const id = `${E.dev}${Date.now().toString(36)}`;
-      put(`m:${id}`, 'moment', { id, ...v });
+      put(`m:${id}`, 'moment', { id, ...v, ...(keeper() ? { by: 'mine' } : {}) });
       open(true);
     };
     half?.forEach((v, i) => { f.elements[FORM[i]].value = v; });
@@ -329,5 +336,5 @@ export function createNotes({ D, meta, key, esc, dayLong, media, onChange, go, f
     for (const [id, e] of Object.entries(E.edits)) if (id[0] === 'm') { if (e.moment.v) out.set(id.slice(2), e.moment.v); else out.delete(id.slice(2)); }
     return [...out.values()];
   }
-  return { on: !!D.site.notes, load, box, wire, open, close, setLink, allMoments, from: who.from, get isOpen() { return !page.hidden || !!fix?.isOpen; } };
+  return { on: !!D.site.notes, load, box, wire, open, close, setLink, allMoments, signer: (m) => (m.by === 'mine' ? who.to : who.from), get isOpen() { return !page.hidden || !!fix?.isOpen; } };
 }

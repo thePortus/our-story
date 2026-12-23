@@ -1,16 +1,16 @@
 import * as maplibregl from '../vendor/maplibre/maplibre-gl.mjs';
-import { makeStyle } from './mapstyle.js?v=477f8793b8';
-import * as C from './crypto.js?v=477f8793b8';
-import { createDashboard } from './dashboard.js?v=477f8793b8';
-import { createExtras } from './extras.js?v=477f8793b8';
-import { createSky } from './sky.js?v=477f8793b8';
-import { createEnding } from './ending.js?v=477f8793b8';
-import { createMosaic } from './mosaic.js?v=477f8793b8';
-import { createNotes } from './notes.js?v=477f8793b8';
-import { createPhotoFix } from './fixphoto.js?v=477f8793b8';
-import { createSearch } from './search.js?v=477f8793b8';
-import { createRelive, stopsFor } from './relive.js?v=477f8793b8';
-import { createSlideshow } from './slideshow.js?v=477f8793b8';
+import { makeStyle } from './mapstyle.js?v=e8533e3da8';
+import * as C from './crypto.js?v=e8533e3da8';
+import { createDashboard } from './dashboard.js?v=e8533e3da8';
+import { createExtras } from './extras.js?v=e8533e3da8';
+import { createSky } from './sky.js?v=e8533e3da8';
+import { createEnding } from './ending.js?v=e8533e3da8';
+import { createMosaic } from './mosaic.js?v=e8533e3da8';
+import { createNotes } from './notes.js?v=e8533e3da8';
+import { createPhotoFix } from './fixphoto.js?v=e8533e3da8';
+import { createSearch } from './search.js?v=e8533e3da8';
+import { createRelive, stopsFor } from './relive.js?v=e8533e3da8';
+import { createSlideshow } from './slideshow.js?v=e8533e3da8';
 
 // ------------------------------------------------------------------ helpers
 const $ = (s, el = document) => el.querySelector(s);
@@ -183,7 +183,7 @@ async function start(data) {
     dayLong, notes: S.notes });
   S.mosaic = createMosaic({ D, S, media, reduceMotion, picture: () => fileUrl('m/mosaic.avif', 'm/mosaic.bin', 'image/avif'),
     openPhoto: (id) => { const p = S.photos.get(id), t = p && S.trips.get(p.trip); if (p) t ? lightbox(t.ps, t.ps.indexOf(p)) : lightbox([p], 0); } });
-  S.x = createExtras({ D, S, esc, media, imgTag, hydrate, lightbox, showTrip, openSky: (id) => { stopPlay(); return S.sky.open(id); }, moments: S.notes.allMoments(), from: S.notes.from, music: {
+  S.x = createExtras({ D, S, esc, media, imgTag, hydrate, lightbox, showTrip, openSky: (id) => { stopPlay(); return S.sky.open(id); }, moments: S.notes.allMoments(), signer: S.notes.signer, music: {
     on: (song) => { if (song) playSong(song, { restart: true }); },
     off: (song) => { if (song && SONG.cur === song && !S.playing) stopSong(); },
   } });

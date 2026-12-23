@@ -2,7 +2,7 @@
 //
 // Every word typed has to match the start of a word somewhere in an entry. Titles count for more than places, places more
 // than dates and notes. If nothing matches, close spellings are tried.
-import { STATES } from './extras.js?v=477f8793b8';
+import { STATES } from './extras.js?v=e8533e3da8';
 
 const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
 const DAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
@@ -70,7 +70,7 @@ export function createSearch({ D, S, box, body, esc, imgTag, hydrate, plural, lo
       if (!t.ps?.length || !t.located?.length) continue;
       const local = t.kind === 'local', named = !local || t.title !== t.auto_title, when = local ? longWhen(t) : t.dates; // a day without a name goes by its date
       entries.push(entry(local ? 'day' : 'trip', named ? t.title : when, [named ? when : t.places[0], plural(t.ps.length, 'photo')].filter(Boolean).join(' · '), t.cover, () => go.trip(t), [
-        [named ? 10 : 5, t.title], [7, t.subtitle, t.badges, (t.holidays || []).map((h) => h.name)], [5, spots(t.places)], [3, dateWords(t.start, t.end)], [2, t.memory, t.note]], t.start));
+        [named ? 10 : 5, t.title], [7, t.subtitle, t.badges, (t.holidays || []).map((h) => h.name)], [5, spots(t.places)], [3, dateWords(t.start, t.end)], [2, t.memory, t.mine, t.note]], t.start));
     }
     for (const u of D.upcoming || []) entries.push(entry('trip', u.title, u.when || 'Someday', null, () => go.upcoming(u), [[10, u.title], [2, u.note, u.when]]));
 
@@ -90,11 +90,11 @@ export function createSearch({ D, S, box, body, esc, imgTag, hydrate, plural, lo
       seen.add(title);
       entries.push(entry('moment', title, when, id, open, [[10, title], [5, place && [place, areaName(areaOf(place))]], [3, date && dateWords(date)], [2, memory]], date));
     };
-    for (const pl of D.places || []) { const sky = (D.skies || []).find((s) => s.id === pl.sky); moment(pl.title, sky?.date, pl.when || '', sky?.place, [pl.note, pl.memory], pl.cover, () => go.ourPlace(pl)); }
+    for (const pl of D.places || []) { const sky = (D.skies || []).find((s) => s.id === pl.sky); moment(pl.title, sky?.date, pl.when || '', sky?.place, [pl.note, pl.memory, pl.mine], pl.cover, () => go.ourPlace(pl)); }
     // The ones that are simply a trip's own milestone are already found as that trip.
     for (const m of S.x.milestones) if (m.photo || !m.trip) moment(m.title, m.date, longDate(`${m.date}T12:00`), m.moment?.place || (D.skies || []).find((s) => s.id === m.sky)?.place, [m.note, m.moment?.memory], m.photo, () => S.x.openMilestone(m));
-    for (const s of D.skies || []) if (!S.x.milestones.some((m) => m.sky === s.id)) moment(s.title, s.date, longDate(`${s.date}T12:00`), s.place, s.memory, null, () => go.sky(s));
-    for (const p of D.photos) if (p.memory) entries.push(entry('memory', p.memory, p.undated ? '' : longDate(p.local), p.id, () => go.photo(p), [[6, p.memory], [2, p.place && spots([p.place])]], p.local));
+    for (const s of D.skies || []) if (!S.x.milestones.some((m) => m.sky === s.id)) moment(s.title, s.date, longDate(`${s.date}T12:00`), s.place, [s.memory, s.mine], null, () => go.sky(s));
+    for (const p of D.photos) for (const m of [p.memory, p.mine]) if (m) entries.push(entry('memory', m, p.undated ? '' : longDate(p.local), p.id, () => go.photo(p), [[6, m], [2, p.place && spots([p.place])]], p.local));
   }
 
   function find(q) {
