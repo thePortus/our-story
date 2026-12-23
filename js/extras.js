@@ -2,7 +2,7 @@
 // Everything here is worked out in the browser from the (decrypted) data; nothing is fetched.
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const DOW = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-const STATES = { AL: 'Alabama', AK: 'Alaska', AZ: 'Arizona', AR: 'Arkansas', CA: 'California', CO: 'Colorado', CT: 'Connecticut', DE: 'Delaware',
+export const STATES = { AL: 'Alabama', AK: 'Alaska', AZ: 'Arizona', AR: 'Arkansas', CA: 'California', CO: 'Colorado', CT: 'Connecticut', DE: 'Delaware',
   DC: 'Washington, D.C.', FL: 'Florida', GA: 'Georgia', HI: 'Hawaii', ID: 'Idaho', IL: 'Illinois', IN: 'Indiana', IA: 'Iowa', KS: 'Kansas',
   KY: 'Kentucky', LA: 'Louisiana', ME: 'Maine', MD: 'Maryland', MA: 'Massachusetts', MI: 'Michigan', MN: 'Minnesota', MS: 'Mississippi',
   MO: 'Missouri', MT: 'Montana', NE: 'Nebraska', NV: 'Nevada', NH: 'New Hampshire', NJ: 'New Jersey', NM: 'New Mexico', NY: 'New York',
@@ -360,5 +360,5 @@ export function createExtras({ D, S, esc, media, imgTag, hydrate, lightbox, show
     }
   }
 
-  return { get isOpen() { return !sheet.hidden; }, milestones, setMoments, markTimeline, passport, surprise, enableShake, thenNow, yearPicker, yearReview, years, setupSecret, close: closeSheet };
+  return { get isOpen() { return !sheet.hidden; }, milestones, openMilestone, setMoments, markTimeline, passport, surprise, enableShake, thenNow, yearPicker, yearReview, years, setupSecret, close: closeSheet };
 }

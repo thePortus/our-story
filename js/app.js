@@ -1,15 +1,16 @@
 import * as maplibregl from '../vendor/maplibre/maplibre-gl.mjs';
-import { makeStyle } from './mapstyle.js?v=c63184e5b8';
-import * as C from './crypto.js?v=c63184e5b8';
-import { createDashboard } from './dashboard.js?v=c63184e5b8';
-import { createExtras } from './extras.js?v=c63184e5b8';
-import { createSky } from './sky.js?v=c63184e5b8';
-import { createEnding } from './ending.js?v=c63184e5b8';
-import { createMosaic } from './mosaic.js?v=c63184e5b8';
-import { createNotes } from './notes.js?v=c63184e5b8';
-import { createPhotoFix } from './fixphoto.js?v=c63184e5b8';
-import { createRelive, stopsFor } from './relive.js?v=c63184e5b8';
-import { createSlideshow } from './slideshow.js?v=c63184e5b8';
+import { makeStyle } from './mapstyle.js?v=477f8793b8';
+import * as C from './crypto.js?v=477f8793b8';
+import { createDashboard } from './dashboard.js?v=477f8793b8';
+import { createExtras } from './extras.js?v=477f8793b8';
+import { createSky } from './sky.js?v=477f8793b8';
+import { createEnding } from './ending.js?v=477f8793b8';
+import { createMosaic } from './mosaic.js?v=477f8793b8';
+import { createNotes } from './notes.js?v=477f8793b8';
+import { createPhotoFix } from './fixphoto.js?v=477f8793b8';
+import { createSearch } from './search.js?v=477f8793b8';
+import { createRelive, stopsFor } from './relive.js?v=477f8793b8';
+import { createSlideshow } from './slideshow.js?v=477f8793b8';
 
 // ------------------------------------------------------------------ helpers
 const $ = (s, el = document) => el.querySelector(s);
@@ -192,7 +193,7 @@ async function start(data) {
   wireUI();
   if (EDIT) setupEdit();
   initMap();
-  S.dash = createDashboard({ D, trips: S.trips, esc, onFilter: applyFilter, showTrip: (t) => { S.dash.close(); showTrip(t); },
+  S.dash = createDashboard({ D, trips: S.trips, esc, onFilter: (ids, label) => { S.found = false; applyFilter(ids, label); }, showTrip: (t) => { S.dash.close(); showTrip(t); },
     openPhotos: (ps) => { const list = [...ps].sort((a, b) => a.t - b.t); lightbox(list, 0); },
     slideshow: (ps, title) => slideshow(ps, { title, eyebrow: 'Our numbers', song: songFor(null) }) });
   S.show = createSlideshow({ media, clipUrl, esc, trips: S.trips, music: {
@@ -200,6 +201,7 @@ async function start(data) {
     off: (song) => { if (song && SONG.cur === song && !S.playing) stopSong(); },
     duck: duckSong,
   } });
+  setupSearch();
   setupMusic();
   setupStoryMode();
   if (D.welcome) {
@@ -305,6 +307,34 @@ function applyFilter(ids, label) {
   pill.hidden = !ids;
   if (ids) pill.innerHTML = `<span>Showing ${ids.size.toLocaleString()} · ${esc(label)}</span><b aria-label="Clear filter">×</b>`;
 }
+
+// ------------------------------------------------------------------ search (search.js)
+function setupSearch() {
+  const leave = () => { stopPlay(); $('#otd').hidden = true; S.dash.close(); dropFound(); if (isMobile()) $('#drawer').hidden = true; };
+  S.search = createSearch({ D, S, box: $('#search'), body: $('#drawer-body'), esc, imgTag, hydrate, plural, longDate, longWhen: (t) => (sameDay(t) ? `${WEEKDAYS[new Date(t.start).getDay()].slice(0, 3)}, ${t.dates}` : t.dates), go: {
+    trip: (t) => { leave(); showTrip(t); },
+    upcoming: (u) => { leave(); showTrip(tripById(u.id)); },
+    ourPlace: (pl) => { leave(); showOurPlace(pl); },
+    sky: (s) => { leave(); S.sky.open(s.id); },
+    photo: (p) => { leave(); const t = S.trips.get(p.trip); t ? lightbox(t.ps, t.ps.indexOf(p)) : lightbox([p], 0); },
+    place: (name, ps) => {
+      leave(); closePanel(); setRoute(null); setActiveChip(null); setHash({});
+      S.dash.clear(); S.found = true;
+      applyFilter(new Set(ps.map((p) => p.id)), name);
+      map.fitBounds(bboxOf(ps), { padding: pad(), duration: reduceMotion ? 0 : 2200, maxZoom: 14, linear: false });
+    },
+    close: () => { $('#drawer').hidden = true; },
+    heading: (on) => { if (on) $('#drawer-title').textContent = 'Search'; else drawerTab($('#drawer [data-tab][aria-selected="true"]')?.dataset.tab || 'trips'); },
+  } });
+  $('#btn-search').addEventListener('click', openSearch);
+}
+function openSearch() {
+  stopPlay(); S.dash.close();
+  if ($('#drawer').hidden) { if (!$('#drawer-body').hidden) drawerTab('trips'); $('#drawer').hidden = false; }
+  S.search.focus();
+}
+// A place found by searching stays the only one on the map until she moves on.
+function dropFound() { if (S.found) { S.found = false; applyFilter(null); } }
 
 // ------------------------------------------------------------------ music
 // Named songs (edits.yaml music:). One plays at a time; switching crossfades. The welcome note fades
@@ -468,7 +498,8 @@ function rawPad() {
   const open = !panel.hidden;
   const tl = isMobile() ? 64 : 74;
   if (isMobile()) return { top: 80, left: 30, right: 30, bottom: (open ? panel.offsetHeight : S.playing ? 300 : tl) + 40 };
-  return { top: 90, left: S.playing ? 460 : 40, bottom: tl + 40, right: open ? panel.offsetWidth + 56 : 40 };
+  const list = S.playing || $('#drawer').hidden ? 0 : $('#drawer').offsetWidth; // the trips list covers the left side
+  return { top: 90, left: S.playing ? 460 : list + 40, bottom: tl + 40, right: open ? panel.offsetWidth + 56 : 40 };
 }
 
 function greatCircle(a, b, n = 64) {
@@ -716,14 +747,14 @@ function flyToTrip(t, { duration } = {}) {
 }
 
 function goHome() {
-  stopPlay();
+  stopPlay(); dropFound();
   closePanel(); setRoute(null);
   setActiveChip('btn-home');
   setHash({});
   map.fitBounds(D.site.home_bounds, { padding: pad(), duration: reduceMotion ? 0 : 2200, linear: false });
 }
 function goWorld() {
-  stopPlay();
+  stopPlay(); dropFound();
   closePanel(); setRoute(null);
   setActiveChip('btn-world');
   setHash({ world: '' });
@@ -738,7 +769,7 @@ function goWorld() {
   } else map.fitBounds(b, { padding: pad(), duration: 2200, maxZoom: 9, linear: false });
 }
 function goLocal() {
-  stopPlay();
+  stopPlay(); dropFound(); S.search?.clear();
   closePanel(); setRoute(null);
   setActiveChip('btn-local');
   setHash({ local: '' });
@@ -822,8 +853,8 @@ function notesChanged(id, f) {
     const t = S.trips.get(id.slice(2)), h = $('#panel .panel-head h2');
     if (!t) return;
     if (S.shown === t && h) h.textContent = t.title;
-    const row = t.kind !== 'local' && $(`.trip-item[data-id="${CSS.escape(t.id)}"] b`);
-    if (row) row.textContent = t.title;
+    const row = $(`.trip-item[data-id="${CSS.escape(t.id)}"] > span:last-child`);
+    if (row) { if (t.kind === 'local') row.innerHTML = outingText(t); else $('b', row).textContent = t.title; }
   }
   if (f === 'place' || f === 'date') {
     for (const m of S.markers.values()) m.remove(); // pins are remembered by photo, so a moved one has to be redrawn
@@ -994,17 +1025,18 @@ function group(id, title, meta, body, openByDefault, cls = '') {
   return `<details class="grp ${cls}" data-grp="${esc(id)}"${open ? ' open' : ''}><summary><span>${esc(title)}</span><small>${esc(meta)}</small></summary>${body}</details>`;
 }
 
+// An outing leads with the name it was given, or with the day if it only has its town's.
+function outingText(t) {
+  const d = new Date(t.start), named = t.title && t.title !== t.auto_title;
+  const day = WEEKDAYS[d.getDay()], when = sameDay(t) ? `${named ? day.slice(0, 3) : day}, ${MONTHS[d.getMonth()].slice(0, 3)} ${d.getDate()}` : t.dates.replace(/, \d{4}$/, '');
+  const where = t.places.slice(0, named ? 1 : 2).join(' · ') || t.auto_title;
+  return `<b>${esc(named ? t.title : when)}</b><small>${esc([named && when, where, t.ps.length].filter(Boolean).join(' · '))}</small>`;
+}
 function buildDrawer() {
   const item = (t) => `<button class="trip-item" data-id="${esc(t.id)}">
     ${t.upcoming ? '<span class="th next">★</span>' : `<span class="th">${imgTag(t.cover)}</span>`}
     <span><b>${esc(t.title)}</b><small>${esc(t.dates)}${t.ps.length ? ` · ${t.ps.length}` : ''}</small></span></button>`;
-  // Outings: the day is what you remember, so lead with it.
-  const outing = (t) => {
-    const d = new Date(t.start);
-    const when = sameDay(t) ? `${WEEKDAYS[d.getDay()]}, ${MONTHS[d.getMonth()].slice(0, 3)} ${d.getDate()}` : t.dates.replace(/, \d{4}$/, '');
-    return `<button class="trip-item" data-id="${esc(t.id)}"><span class="th">${imgTag(t.cover)}</span>
-      <span><b>${esc(when)}</b><small>${esc(t.places.slice(0, 2).join(' · ') || t.title)} · ${t.ps.length}</small></span></button>`;
-  };
+  const outing = (t) => `<button class="trip-item" data-id="${esc(t.id)}"><span class="th">${imgTag(t.cover)}</span><span>${outingText(t)}</span></button>`;
 
   const trips = S.seq.filter((t) => !t.upcoming).reverse();
   const next = S.seq.filter((t) => t.upcoming);
@@ -1059,7 +1091,7 @@ function buildDrawer() {
 }
 function revealInDrawer(t) {
   const el = $(`.trip-item[data-id="${CSS.escape(t.id)}"]`);
-  if (!el || $('#drawer').hidden) return;
+  if (!el || $('#drawer').hidden || $('#drawer-body').hidden) return;
   const pane = el.closest('[data-pane]');
   if (pane?.hidden) drawerTab(pane.dataset.pane);
   for (let d = el.closest('details'); d; d = d.parentElement.closest('details')) d.open = true;
@@ -1164,6 +1196,7 @@ async function startPlay(fromStart = false, there = false) {
 
 async function playLoop(fromStart, there = false) { // there: the map is already at the first stop
   S.ending?.close();
+  dropFound();
   const from = S.shown; // what's on screen now: the story starts here (the welcome note always starts at the beginning)
   closeLightbox();
   $('#drawer').hidden = true;
@@ -1414,11 +1447,11 @@ function wireUI() {
   $('#btn-world').addEventListener('click', goWorld);
   $('#btn-local').addEventListener('click', goLocal);
   $('#btn-dash').addEventListener('click', () => { closePanel(); $('#drawer').hidden = true; S.dash.toggle(); });
-  $('#filter-pill').addEventListener('click', (e) => { if (e.target.closest('b')) S.dash.clear(); else S.dash.open(); });
+  $('#filter-pill').addEventListener('click', (e) => { if (e.target.closest('b')) S.dash.clear(); else if (S.found) openSearch(); else S.dash.open(); });
   $('#btn-list').addEventListener('click', () => {
     const d = $('#drawer');
     if (d.hidden) {
-      drawerTab(S.shown?.kind === 'local' ? 'local' : 'trips');
+      if (!$('#drawer-body').hidden) drawerTab(S.shown?.kind === 'local' ? 'local' : 'trips'); // a search is still there when it's opened again
       d.hidden = false;
       if (S.shown) revealInDrawer(S.shown);
     } else d.hidden = true;
@@ -1463,6 +1496,7 @@ function wireUI() {
     if (lb && e.key === 'ArrowRight') return stepLB(1);
     if (lb && e.key === 'p') return showFromLightbox();
     if (lb) return;
+    if (e.key === '/') { e.preventDefault(); if ($('#welcome').hidden) openSearch(); return; }
     if (e.key === ' ') { e.preventDefault(); S.playing ? stopPlay() : startPlay(); }
     else if (e.key === 'h') goHome();
     else if (e.key === 'e') goWorld();

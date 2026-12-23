@@ -18,7 +18,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600&family=Figtree:wght@400;500;600&family=Fraunces:ital,opsz,wght,SOFT@0,9..144,400..700,100;1,9..144,400..600,100&display=swap">
   <link rel="stylesheet" href="vendor/maplibre/maplibre-gl.css">
-  <link rel="stylesheet" href="css/style.css?v=c63184e5b8">
+  <link rel="stylesheet" href="css/style.css?v=477f8793b8">
 </head>
 <body>
   <!-- Lock screen (the only part readable without the passphrase) -->
@@ -46,6 +46,7 @@
       <p id="site-subtitle" class="subtitle"></p>
       <p id="site-stats" class="stats"></p>
       <button id="btn-note" class="note-link" hidden>♥ a note for you</button>
+      <button id="btn-search" class="search-btn" title="Search (/)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg>Search our story</button>
       <p id="xlinks" class="xlinks"><button data-x="surprise" title="A random memory (S)">🎲 Surprise me</button><button data-x="passport">Passport</button><button data-x="years">Year in review</button><button data-x="thennow">Then &amp; now</button><button data-x="mosaic" hidden>Photo of photos</button><button id="btn-yours" class="yours" hidden>Your side</button></p>
     </header>
 
@@ -59,6 +60,7 @@
 
     <aside id="drawer" class="drawer" aria-label="Trips" hidden>
       <div class="drawer-head"><h2 id="drawer-title">Our trips</h2><button class="icon-btn close" data-close="drawer" aria-label="Close">×</button></div>
+      <div id="search" class="search" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg><input type="search" aria-label="Search" placeholder="Search names, places, dates" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="search"><button type="button" aria-label="Clear" hidden>×</button></div>
       <div id="drawer-body" class="drawer-body"></div>
     </aside>
 
@@ -120,6 +122,6 @@
     <button class="lb-nav next" aria-label="Next photo">›</button>
   </div>
 
-  <script type="module" src="js/app.js?v=c63184e5b8"></script>
+  <script type="module" src="js/app.js?v=477f8793b8"></script>
 </body>
 </html>

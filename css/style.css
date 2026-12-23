@@ -531,6 +531,23 @@ body.showing { overflow: hidden; }
 .panel .fact-line b { color: var(--ink); font-weight: 600; margin-right: 3px; }
 .postcard .pc-hol { margin: 4px 0 0; font-size: 13px; color: var(--ink-soft); }
 
+/* ---------- search */
+.search, .search-btn { display: flex; align-items: center; gap: 8px; border: 1px solid rgba(60, 40, 20, .16); border-radius: 999px; background: #fff; color: var(--ink-soft); }
+.search { margin: 2px 16px 8px; padding: 0 6px 0 12px; }
+.search:focus-within { border-color: var(--rose); box-shadow: 0 0 0 3px rgba(196, 85, 63, .14); }
+.search svg, .search-btn svg { flex: none; width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.search input { flex: 1; min-width: 0; height: 40px; border: 0; background: none; outline: none; font: 400 16px var(--sans); color: var(--ink); -webkit-appearance: none; appearance: none; }
+.search input::placeholder { color: var(--ink-faint); }
+.search input::-webkit-search-cancel-button { display: none; }
+.search button { flex: none; width: 30px; height: 30px; border: 0; border-radius: 50%; background: rgba(60, 40, 20, .07); color: var(--ink-soft); font-size: 17px; line-height: 1; }
+.search button[hidden] { display: none; }
+.search-btn { width: 100%; margin: 8px 0 2px; padding: 6px 12px; font: 400 13.5px var(--sans); cursor: text; }
+.search-btn:hover { border-color: var(--rose); color: var(--ink); }
+.found[hidden], .drawer-body[hidden] { display: none; }
+.found h3 small { font-weight: 400; letter-spacing: 0; }
+.found-none { margin: 16px 12px; color: var(--ink-soft); font-size: 14.5px; line-height: 1.45; }
+.found-more { margin: 4px 12px 0; padding: 7px 14px; border: 0; border-radius: 999px; background: rgba(60, 40, 20, .07); color: var(--ink); font: 500 13px var(--sans); }
+
 /* ---------- title-card links: surprise, passport, year in review, then & now */
 .xlinks { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 6px 0 0; }
 .xlinks button { border: 0; background: none; padding: 0; font-size: 12.5px; color: var(--ink-soft); text-decoration: underline; text-decoration-color: rgba(0,0,0,.2); text-underline-offset: 3px; }
