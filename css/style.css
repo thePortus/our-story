@@ -854,9 +854,9 @@ body.ending-on .otd { display: none; }
 .mosaic canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; opacity: 0; transition: opacity .9s ease; }
 .mosaic canvas:active { cursor: grabbing; }
 .mosaic.in canvas { opacity: 1; }
-.mosaic.intro { cursor: pointer; opacity: 0; transition: opacity 1s ease; }
-.mosaic.intro.in { opacity: 1; }
-.mosaic.intro canvas { opacity: 1; transition: none; cursor: pointer; }
+.mosaic.intro { transition: opacity .75s ease; }
+.mosaic.intro.out { opacity: 0; pointer-events: none; }
+.mosaic.intro canvas { opacity: 1; transition: none; cursor: zoom-in; }
 .mosaic > .x { position: absolute; top: calc(12px + env(safe-area-inset-top, 0px)); right: 14px; width: 42px; height: 42px; border: 0; border-radius: 50%; background: rgba(255, 250, 240, .92); color: var(--ink); font-size: 24px; line-height: 1; box-shadow: var(--shadow); }
 .mo-hint { position: absolute; left: 50%; top: calc(14px + env(safe-area-inset-top, 0px)); transform: translateX(-50%); margin: 0; padding: 7px 15px; border-radius: 999px; width: max-content; max-width: calc(100vw - 140px);
   background: rgba(31, 23, 19, .72); color: #fbf3e6; font-size: 13.5px; text-align: center; pointer-events: none; }
@@ -865,7 +865,9 @@ body.ending-on .otd { display: none; }
 .mo-zoom button { height: 40px; min-width: 40px; padding: 0 14px; border: 0; border-radius: 999px; background: rgba(255, 250, 240, .92); color: var(--ink); font-size: 14px; font-weight: 500; box-shadow: var(--shadow); white-space: nowrap; }
 .mo-zoom button:not([data-z="all"]) { font-size: 22px; line-height: 1; padding: 0; }
 .mosaic.moving .mo-zoom, .mosaic.intro .mo-zoom, .mosaic.intro > .x { display: none; }
-.mo-skip { display: none; position: absolute; right: 18px; bottom: calc(16px + var(--safe-b)); color: #fbf3e6; font-size: 13px; opacity: .75; text-shadow: 0 1px 6px rgba(0, 0, 0, .8); }
+.mo-skip { display: none; position: absolute; right: 14px; bottom: calc(14px + var(--safe-b)); padding: 9px 18px; border: 0; border-radius: 999px; background: rgba(31, 23, 19, .66); color: #fbf3e6; font-size: 14px; }
+.welcome.leaving { pointer-events: none; transition: opacity .7s ease; }
+.welcome.gone { opacity: 0; }
 .mosaic.intro .mo-skip { display: block; }
 .e-photo { position: relative; }
 .e-photo.tiles { cursor: pointer; }

@@ -1,15 +1,15 @@
 import * as maplibregl from '../vendor/maplibre/maplibre-gl.mjs';
-import { makeStyle } from './mapstyle.js?v=e6135dbdf9';
-import * as C from './crypto.js?v=e6135dbdf9';
-import { createDashboard } from './dashboard.js?v=e6135dbdf9';
-import { createExtras } from './extras.js?v=e6135dbdf9';
-import { createSky } from './sky.js?v=e6135dbdf9';
-import { createEnding } from './ending.js?v=e6135dbdf9';
-import { createMosaic } from './mosaic.js?v=e6135dbdf9';
-import { createNotes } from './notes.js?v=e6135dbdf9';
-import { createPhotoFix } from './fixphoto.js?v=e6135dbdf9';
-import { createRelive, stopsFor } from './relive.js?v=e6135dbdf9';
-import { createSlideshow } from './slideshow.js?v=e6135dbdf9';
+import { makeStyle } from './mapstyle.js?v=c63184e5b8';
+import * as C from './crypto.js?v=c63184e5b8';
+import { createDashboard } from './dashboard.js?v=c63184e5b8';
+import { createExtras } from './extras.js?v=c63184e5b8';
+import { createSky } from './sky.js?v=c63184e5b8';
+import { createEnding } from './ending.js?v=c63184e5b8';
+import { createMosaic } from './mosaic.js?v=c63184e5b8';
+import { createNotes } from './notes.js?v=c63184e5b8';
+import { createPhotoFix } from './fixphoto.js?v=c63184e5b8';
+import { createRelive, stopsFor } from './relive.js?v=c63184e5b8';
+import { createSlideshow } from './slideshow.js?v=c63184e5b8';
 
 // ------------------------------------------------------------------ helpers
 const $ = (s, el = document) => el.querySelector(s);
@@ -233,9 +233,15 @@ function showWelcome(force) {
   playSong(D.site.music?.welcome, { loop: false, ms: 5000, restart: true });
   const done = (play) => {
     localStorage.setItem(welcomeKey(), '1');
-    $('#welcome').hidden = true;
+    if (!play) { $('#welcome').hidden = true; if (!force) showOnThisDay(); return; }
     // First the photo made of photos, in until one from our first day fills the view, then the story from that day.
-    if (play) { const go = () => (S.ready ? startPlay(true) : setTimeout(go, 200)); (S.mosaic ? S.mosaic.intro() : Promise.resolve()).then(go, go); } else if (!force) showOnThisDay();
+    // The note stays up until the picture is there behind it, and the map gets into place while it's covered.
+    bg.classList.add('leaving');
+    const away = () => { bg.hidden = true; bg.classList.remove('leaving', 'gone'); };
+    const mapReady = async () => { while (!S.ready) await new Promise((r) => setTimeout(r, 100)); };
+    const under = async () => { bg.classList.add('gone'); setTimeout(away, 750); await mapReady(); await waitAtStart(); };
+    const intro = S.mosaic ? S.mosaic.intro(under) : Promise.resolve(false);
+    intro.catch(() => false).then(async (seen) => { if (!seen) away(); await mapReady(); startPlay(true, seen); });
   };
   $('#welcome .go').onclick = () => done(true);
   $('#welcome .later').onclick = () => done(false);
@@ -1142,12 +1148,21 @@ function km(a, b) {
   return 2 * R * Math.asin(Math.sqrt(h));
 }
 
-async function startPlay(fromStart = false) {
+// Puts the map where the story starts, without the flight there. Resolves once it's drawn.
+function waitAtStart() {
+  const t = storyList()[0];
+  if (!t) return Promise.resolve();
+  stopPlay(); closePanel(); $('#drawer').hidden = true;
+  S.playing = true; flyToTrip(t, { duration: 1 }); S.playing = false; // framed as it will be while playing
+  montagePicks(t, 8).forEach((p) => media(p.id, 'd').catch(() => {}));
+  return new Promise((r) => map.once('idle', r));
+}
+async function startPlay(fromStart = false, there = false) {
   if (!S.seq.length || !S.ready) return;
-  try { await playLoop(fromStart); } catch (e) { console.error(e); stopPlay(); }
+  try { await playLoop(fromStart, there); } catch (e) { console.error(e); stopPlay(); }
 }
 
-async function playLoop(fromStart) {
+async function playLoop(fromStart, there = false) { // there: the map is already at the first stop
   S.ending?.close();
   const from = S.shown; // what's on screen now: the story starts here (the welcome note always starts at the beginning)
   closeLightbox();
@@ -1162,7 +1177,7 @@ async function playLoop(fromStart) {
   if (fromStart) i = 0;
   else if (i < 0 || i >= L.length - 1) i = S.current >= 0 && S.current < S.seq.length - 1 ? Math.max(0, L.indexOf(S.seq[S.current])) : 0;
   let prev = null;
-  if (i === 0) { // open wide, then dive in
+  if (i === 0 && !there) { // open wide, then dive in
     map.flyTo({ center: L[0].center, zoom: 3.2, duration: reduceMotion ? 0 : 1600, padding: pad() });
     await moveDone();
   } else prev = null;
@@ -1184,7 +1199,7 @@ async function playLoop(fromStart) {
     const ms = Math.min(6500, 1800 + dist * 0.6);
     if (prev && dist > 5) animateJourney(prev.center, t.center, ms * 0.9, tok);
     else map.getSource('journey')?.setData(fc([]));
-    await flyToTrip(t, { duration: ms });
+    if (there) there = false; else await flyToTrip(t, { duration: ms });
     if (tok !== S.playToken) return;
     if (t.track) {
       map.getSource('journey')?.setData(fc([]));

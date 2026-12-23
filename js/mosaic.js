@@ -17,7 +17,7 @@ export function createMosaic({ D, S, media, picture, openPhoto, reduceMotion }) 
   el.setAttribute('aria-label', 'A photo made of our photos');
   el.innerHTML = `<canvas></canvas><p class="mo-hint" aria-live="polite"></p>
     <div class="mo-zoom"><button data-z="in" aria-label="Closer">+</button><button data-z="out" aria-label="Further away">−</button><button data-z="all">Whole picture</button></div>
-    <button class="x" aria-label="Close">×</button><span class="mo-skip">Tap to skip</span>`;
+    <button class="x" aria-label="Close">×</button><button class="mo-skip">Skip</button>`;
   document.body.append(el);
   const cv = el.querySelector('canvas'), ctx = cv.getContext('2d'), hint = el.querySelector('.mo-hint');
 
@@ -211,7 +211,7 @@ export function createMosaic({ D, S, media, picture, openPhoto, reduceMotion }) 
     const c = Math.floor(v.x + (px - W / 2) / v.s), r = Math.floor(v.y + (py - H / 2) / v.s);
     if (c < 0 || r < 0 || c >= cols || r >= rows) return;
     if (v.s >= 34) return openPhoto(ids[r * cols + c]);
-    fly({ x: c + .5, y: r + .5, s: closeUp() }, 1300).then((ok) => { if (ok) { settle(); say(); } });
+    fly({ x: c + .5, y: r + .5, s: closeUp() }, 900).then((ok) => { if (ok) { settle(); say(); } });
   }
   el.querySelector('.mo-zoom').addEventListener('click', (e) => {
     const z = e.target.closest('button')?.dataset.z;
@@ -223,7 +223,7 @@ export function createMosaic({ D, S, media, picture, openPhoto, reduceMotion }) 
   el.querySelector('.x').onclick = () => close();
   addEventListener('keydown', (e) => {
     if (el.hidden || !document.querySelector('#lightbox').hidden || e.metaKey || e.ctrlKey || e.altKey || e.key === 'Tab') return;
-    if (e.key === 'Enter' && e.target.closest?.('button')) return;
+    if (e.key === 'Enter' && e.target.closest?.('.mosaic button')) return;
     e.stopImmediatePropagation();
     if (mode === 'intro') { e.preventDefault(); return skip?.(); }
     if (e.key === 'Escape') return close();
@@ -262,7 +262,7 @@ export function createMosaic({ D, S, media, picture, openPhoto, reduceMotion }) 
     warm(mips[0].im);
     el.classList.add('in');
     redraw();
-    if (!reduceMotion && !(await wait(1500) && await fly(whole(), 7000))) return;
+    if (!reduceMotion && !(await wait(1000) && await fly(whole(), 5000))) return;
     mode = 'free'; el.classList.remove('moving'); settle(); say();
   }
 
@@ -281,31 +281,40 @@ export function createMosaic({ D, S, media, picture, openPhoto, reduceMotion }) 
     return best || { x: (M.from?.[0] ?? .5) * cols, y: (M.from?.[1] ?? .5) * rows };
   }
   let skip = null;
-  // Resolves when it starts to fade, so the story can begin underneath.
-  async function intro() {
-    if (reduceMotion) return;
+  // shown(): called once the picture covers the screen (so nothing else flashes by) and may return a promise for whatever
+  // has to be ready underneath. Resolves to true as it starts to fade, or false if there was nothing to show.
+  async function intro(shown) {
+    if (reduceMotion) return false;
     if (!mips) { load().catch(() => {}); for (let i = 0; i < 25 && !mips; i++) await new Promise((r) => setTimeout(r, 100)); }
-    if (!mips) return; // a slow connection: straight to the story
+    if (!mips) return false; // a slow connection: straight to the story
     show('intro');
     Object.assign(v, whole());
     warm(mips[0].im); draw();
-    void el.offsetWidth;
-    el.classList.add('in');
-    const to = firstSquare();
-    to.s = Math.min(W, H) / 1.9;
-    const skipped = new Promise((r) => { skip = () => r(true); });
-    el.onclick = () => skip?.();
-    const show1 = (async () => {
-      const near = ready(around(to.x, to.y, to.s), 6000);
-      if (!(await wait(2400))) return;
-      await Promise.all([near, fly(to, 10500, (x) => (1 - Math.cos(Math.PI * x)) / 2)]);
-      await wait(1900);
-    })();
-    await Promise.race([show1, skipped]);
-    skip = null; el.onclick = null;
-    el.classList.remove('in');
-    const tok = run;
-    setTimeout(() => { if (mode === 'intro' && (tok === run || el.classList.contains('intro'))) close(); }, 1100);
+    hint.textContent = 'Tap a spot to zoom in there';
+    const under = Promise.resolve(shown?.()).catch(() => {});
+    const close1 = Math.min(W, H) / 1.9;
+    let leg = 0, landed;
+    const over = new Promise((r) => { landed = r; });
+    skip = landed;
+    const head = async (to, ms, ease) => {
+      const mine = ++leg;
+      ready(around(to.x, to.y, close1), 3000);
+      if (!(await fly({ x: to.x, y: to.y, s: close1 }, ms, ease)) || mine !== leg) return;
+      setTimeout(() => mine === leg && landed(), 850);
+    };
+    el.onclick = (e) => {
+      if (e.target.closest('.mo-skip')) return landed();
+      const to = { x: clamp(Math.floor(v.x + (e.clientX - W / 2) / v.s), 0, cols - 1) + .5, y: clamp(Math.floor(v.y + (e.clientY - H / 2) / v.s), 0, rows - 1) + .5 };
+      hint.textContent = '';
+      head(to, clamp(700 + 900 * Math.log(close1 / v.s), 900, 4200), (x) => Math.sin(x * Math.PI / 2));
+    };
+    setTimeout(() => { if (!leg && mode === 'intro') { hint.textContent = ''; head(firstSquare(), 4600, (x) => (1 - Math.cos(Math.PI * x)) / 2); } }, 1700);
+    await over;
+    await Promise.race([under, new Promise((r) => setTimeout(r, 3000))]);
+    leg = -1; skip = null; el.onclick = null;
+    el.classList.add('out');
+    setTimeout(() => { if (mode === 'intro') close(); }, 800);
+    return true;
   }
   // A small copy for the picture at the end of the story.
   async function small() {
