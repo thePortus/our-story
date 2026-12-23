@@ -546,6 +546,7 @@ body.showing { overflow: hidden; }
 .found[hidden], .drawer-body[hidden] { display: none; }
 .found h3 small { font-weight: 400; letter-spacing: 0; }
 .found-none { margin: 16px 12px; color: var(--ink-soft); font-size: 14.5px; line-height: 1.45; }
+.found-how { margin: -2px 12px 6px; color: var(--ink-soft); font-size: 13px; }
 .found-more { margin: 4px 12px 0; padding: 7px 14px; border: 0; border-radius: 999px; background: rgba(60, 40, 20, .07); color: var(--ink); font: 500 13px var(--sans); }
 
 /* ---------- title-card links: surprise, passport, year in review, then & now */

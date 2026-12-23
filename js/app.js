@@ -1,16 +1,16 @@
 import * as maplibregl from '../vendor/maplibre/maplibre-gl.mjs';
-import { makeStyle } from './mapstyle.js?v=e8533e3da8';
-import * as C from './crypto.js?v=e8533e3da8';
-import { createDashboard } from './dashboard.js?v=e8533e3da8';
-import { createExtras } from './extras.js?v=e8533e3da8';
-import { createSky } from './sky.js?v=e8533e3da8';
-import { createEnding } from './ending.js?v=e8533e3da8';
-import { createMosaic } from './mosaic.js?v=e8533e3da8';
-import { createNotes } from './notes.js?v=e8533e3da8';
-import { createPhotoFix } from './fixphoto.js?v=e8533e3da8';
-import { createSearch } from './search.js?v=e8533e3da8';
-import { createRelive, stopsFor } from './relive.js?v=e8533e3da8';
-import { createSlideshow } from './slideshow.js?v=e8533e3da8';
+import { makeStyle } from './mapstyle.js?v=ad5d75a024';
+import * as C from './crypto.js?v=ad5d75a024';
+import { createDashboard } from './dashboard.js?v=ad5d75a024';
+import { createExtras } from './extras.js?v=ad5d75a024';
+import { createSky } from './sky.js?v=ad5d75a024';
+import { createEnding } from './ending.js?v=ad5d75a024';
+import { createMosaic } from './mosaic.js?v=ad5d75a024';
+import { createNotes } from './notes.js?v=ad5d75a024';
+import { createPhotoFix } from './fixphoto.js?v=ad5d75a024';
+import { createSearch } from './search.js?v=ad5d75a024';
+import { createRelive, stopsFor } from './relive.js?v=ad5d75a024';
+import { createSlideshow } from './slideshow.js?v=ad5d75a024';
 
 // ------------------------------------------------------------------ helpers
 const $ = (s, el = document) => el.querySelector(s);
@@ -317,6 +317,7 @@ function setupSearch() {
     ourPlace: (pl) => { leave(); showOurPlace(pl); },
     sky: (s) => { leave(); S.sky.open(s.id); },
     photo: (p) => { leave(); const t = S.trips.get(p.trip); t ? lightbox(t.ps, t.ps.indexOf(p)) : lightbox([p], 0); },
+    photos: (ps, first) => { leave(); lightbox(ps, ps.indexOf(first)); },
     place: (name, ps) => {
       leave(); closePanel(); setRoute(null); setActiveChip(null); setHash({});
       S.dash.clear(); S.found = true;
