@@ -848,3 +848,31 @@ body.ending-on .otd { display: none; }
   .e-days { font-size: 23px; margin-top: 10px; } .e-words p { font-size: 19px; margin-top: 8px; } .e-sig { font-size: 27px; margin-top: 6px; } .e-acts { margin-top: 12px; }
 }
 @media (prefers-reduced-motion: reduce) { .ending.said .e-body > * { animation: none; opacity: 1; } }
+
+/* ---------- the photo made of photos (mosaic.js) */
+.mosaic { position: fixed; inset: 0; z-index: 28; background: #1f1713; outline: 0; user-select: none; -webkit-user-select: none; }
+.mosaic canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; opacity: 0; transition: opacity .9s ease; }
+.mosaic canvas:active { cursor: grabbing; }
+.mosaic.in canvas { opacity: 1; }
+.mosaic.intro { cursor: pointer; opacity: 0; transition: opacity 1s ease; }
+.mosaic.intro.in { opacity: 1; }
+.mosaic.intro canvas { opacity: 1; transition: none; cursor: pointer; }
+.mosaic > .x { position: absolute; top: calc(12px + env(safe-area-inset-top, 0px)); right: 14px; width: 42px; height: 42px; border: 0; border-radius: 50%; background: rgba(255, 250, 240, .92); color: var(--ink); font-size: 24px; line-height: 1; box-shadow: var(--shadow); }
+.mo-hint { position: absolute; left: 50%; top: calc(14px + env(safe-area-inset-top, 0px)); transform: translateX(-50%); margin: 0; padding: 7px 15px; border-radius: 999px; width: max-content; max-width: calc(100vw - 140px);
+  background: rgba(31, 23, 19, .72); color: #fbf3e6; font-size: 13.5px; text-align: center; pointer-events: none; }
+.mo-hint:empty { display: none; }
+.mo-zoom { position: absolute; left: 50%; bottom: calc(14px + var(--safe-b)); transform: translateX(-50%); display: flex; gap: 8px; }
+.mo-zoom button { height: 40px; min-width: 40px; padding: 0 14px; border: 0; border-radius: 999px; background: rgba(255, 250, 240, .92); color: var(--ink); font-size: 14px; font-weight: 500; box-shadow: var(--shadow); white-space: nowrap; }
+.mo-zoom button:not([data-z="all"]) { font-size: 22px; line-height: 1; padding: 0; }
+.mosaic.moving .mo-zoom, .mosaic.intro .mo-zoom, .mosaic.intro > .x { display: none; }
+.mo-skip { display: none; position: absolute; right: 18px; bottom: calc(16px + var(--safe-b)); color: #fbf3e6; font-size: 13px; opacity: .75; text-shadow: 0 1px 6px rgba(0, 0, 0, .8); }
+.mosaic.intro .mo-skip { display: block; }
+.e-photo { position: relative; }
+.e-photo.tiles { cursor: pointer; }
+.e-tiles { position: absolute; left: 9px; top: 9px; width: calc(100% - 18px); height: calc(100% - 35px); opacity: 0; transition: opacity 3s ease; }
+.e-photo.tiles .e-tiles { opacity: 1; }
+.e-closer { position: absolute; left: 0; right: 0; bottom: 0; height: 26px; padding: 0; border: 0; background: none; color: var(--rose-deep); font: 20px/24px var(--hand); animation: fadeIn 2s 2s ease backwards; }
+@media (max-width: 720px) {
+  .e-tiles { left: 6px; top: 6px; width: calc(100% - 12px); height: calc(100% - 24px); }
+  .e-closer { height: 18px; font: 17px/17px var(--hand); }
+}

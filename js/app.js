@@ -1,14 +1,15 @@
 import * as maplibregl from '../vendor/maplibre/maplibre-gl.mjs';
-import { makeStyle } from './mapstyle.js?v=a27ab9219f';
-import * as C from './crypto.js?v=a27ab9219f';
-import { createDashboard } from './dashboard.js?v=a27ab9219f';
-import { createExtras } from './extras.js?v=a27ab9219f';
-import { createSky } from './sky.js?v=a27ab9219f';
-import { createEnding } from './ending.js?v=a27ab9219f';
-import { createNotes } from './notes.js?v=a27ab9219f';
-import { createPhotoFix } from './fixphoto.js?v=a27ab9219f';
-import { createRelive, stopsFor } from './relive.js?v=a27ab9219f';
-import { createSlideshow } from './slideshow.js?v=a27ab9219f';
+import { makeStyle } from './mapstyle.js?v=e6135dbdf9';
+import * as C from './crypto.js?v=e6135dbdf9';
+import { createDashboard } from './dashboard.js?v=e6135dbdf9';
+import { createExtras } from './extras.js?v=e6135dbdf9';
+import { createSky } from './sky.js?v=e6135dbdf9';
+import { createEnding } from './ending.js?v=e6135dbdf9';
+import { createMosaic } from './mosaic.js?v=e6135dbdf9';
+import { createNotes } from './notes.js?v=e6135dbdf9';
+import { createPhotoFix } from './fixphoto.js?v=e6135dbdf9';
+import { createRelive, stopsFor } from './relive.js?v=e6135dbdf9';
+import { createSlideshow } from './slideshow.js?v=e6135dbdf9';
 
 // ------------------------------------------------------------------ helpers
 const $ = (s, el = document) => el.querySelector(s);
@@ -158,6 +159,7 @@ function index() {
 const dayLong = (d) => new Date(`${d}T12:00`).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
 async function start(data) {
   D = data;
+  if (D.mosaic) D.mosaic.ids = D.mosaic.at.map((i) => D.photos[i].id); // by id, before her own changes are applied
   S.notes = createNotes({ D, meta, key, esc, dayLong, media, onChange: notesChanged, go: openNoted, fix: D.site.notes && createPhotoFix({ D, esc, media }) });
   if (S.notes.on) await S.notes.load(); // before anything is drawn: her words, new names and left-out pictures
   index();
@@ -178,6 +180,8 @@ async function start(data) {
   const photosOn = (d) => D.photos.filter((p) => !p.undated && p.local.slice(0, 10) === d).sort((a, b) => a.t - b.t);
   S.sky = createSky({ D, esc, photosOn, onPhotos: (d) => lightbox(photosOn(d).map((p) => S.photos.get(p.id) || p), 0),
     dayLong, notes: S.notes });
+  S.mosaic = createMosaic({ D, S, media, reduceMotion, picture: () => fileUrl('m/mosaic.avif', 'm/mosaic.bin', 'image/avif'),
+    openPhoto: (id) => { const p = S.photos.get(id), t = p && S.trips.get(p.trip); if (p) t ? lightbox(t.ps, t.ps.indexOf(p)) : lightbox([p], 0); } });
   S.x = createExtras({ D, S, esc, media, imgTag, hydrate, lightbox, showTrip, openSky: (id) => { stopPlay(); return S.sky.open(id); }, moments: S.notes.allMoments(), from: S.notes.from, music: {
     on: (song) => { if (song) playSong(song, { restart: true }); },
     off: (song) => { if (song && SONG.cur === song && !S.playing) stopSong(); },
@@ -224,12 +228,14 @@ function showWelcome(force) {
     }).catch(() => bg.classList.remove('with-photo')); // no picture: the plain note still works
   }
   bg.hidden = false;
+  S.mosaic?.preload(); // ready by the time she's read the note
   // Her song fades in with the note, plays through once, then rests (unless the story takes over).
   playSong(D.site.music?.welcome, { loop: false, ms: 5000, restart: true });
   const done = (play) => {
     localStorage.setItem(welcomeKey(), '1');
     $('#welcome').hidden = true;
-    if (play) { const go = () => (S.ready ? startPlay(true) : setTimeout(go, 200)); go(); } else if (!force) showOnThisDay();
+    // First the photo made of photos, in until one from our first day fills the view, then the story from that day.
+    if (play) { const go = () => (S.ready ? startPlay(true) : setTimeout(go, 200)); (S.mosaic ? S.mosaic.intro() : Promise.resolve()).then(go, go); } else if (!force) showOnThisDay();
   };
   $('#welcome .go').onclick = () => done(true);
   $('#welcome .later').onclick = () => done(false);
@@ -556,7 +562,7 @@ function onMapLoad() {
     onClose: (t) => { if (t) showTrip(t, { fly: false }); } });
   S.ending = createEnding({ D, map, esc, line, fc, greatCircle, km, isMobile, reduceMotion,
     photo: () => fileUrl('m/welcome.webp', 'm/welcome.bin', 'image/webp'),
-    sleep: (ms) => sleepTok(ms, S.playToken), onAgain: () => startPlay(true),
+    mosaic: S.mosaic, sleep: (ms) => sleepTok(ms, S.playToken), onAgain: () => startPlay(true),
     onClose: () => { if (!S.playing) stopSong(3000); } });
   const zoomClass = () => $('#map').classList.toggle('far', map.getZoom() < 4.5);
   map.on('zoom', zoomClass); zoomClass();
@@ -793,7 +799,8 @@ function weatherLine(t) {
   return `${WXI(wet || snow ? Math.max(...w.map((d) => d.code)) : typical.code)} ${lo}–${hi}°${snow ? `, snow on ${snow} ${snow === 1 ? 'day' : 'days'}` : wet ? `, rain on ${wet} ${wet === 1 ? 'day' : 'days'}` : ', dry'}`;
 }
 function setupExtras() {
-  const go = { surprise: () => { S.x.enableShake(); S.x.surprise(); }, passport: () => S.x.passport(), years: () => S.x.yearPicker(), thennow: () => S.x.thenNow() };
+  const go = { surprise: () => { S.x.enableShake(); S.x.surprise(); }, passport: () => S.x.passport(), years: () => S.x.yearPicker(), thennow: () => S.x.thenNow(), mosaic: () => S.mosaic.open() };
+  $('#xlinks [data-x="mosaic"]').hidden = !S.mosaic;
   $$('#xlinks [data-x]').forEach((b) => b.addEventListener('click', () => { stopPlay(); go[b.dataset.x](); }));
   if (!S.x.years.length) $('#xlinks [data-x="years"]').hidden = true;
   S.x.setupSecret($('#site-title'));
@@ -954,7 +961,7 @@ function renderLB() {
     <div class="meta">${p.undated ? 'date unknown' : longDate(p.local)} · ${where}${photoSky(p) ? ` · ${esc(photoSky(p))}` : ''}${t ? ` · <a data-lbtrip="${t.id}">${esc(t.title)}</a>` : ''} · ${LB.i + 1} / ${LB.list.length}</div>
     ${memBox(`p:${p.id}`)}
     ${EDIT ? `<div class="edit-row"><code>${esc(p.name)}</code><button data-act="place">Place on map</button><button data-act="skip">Skip</button>${t ? '<button data-act="cover">Use as cover</button>' : ''}${p.video && !p.clip ? '<button data-act="play">Make playable</button>' : ''}</div>` : ''}`;
-  $('[data-lbtrip]', $('#lb-cap'))?.addEventListener('click', () => { closeLightbox(); showTrip(t); });
+  $('[data-lbtrip]', $('#lb-cap'))?.addEventListener('click', () => { closeLightbox(); S.mosaic?.close(); S.ending?.close(); showTrip(t); });
   S.notes.wire($('#lb-cap'));
   $$('[data-act]', $('#lb-cap')).forEach((b) => b.addEventListener('click', () => editAction(b.dataset.act, p, t)));
   $('.lb-nav.prev').style.visibility = LB.i > 0 ? 'visible' : 'hidden';
@@ -1421,11 +1428,11 @@ function wireUI() {
   window.addEventListener('hashchange', () => { stopPlay(); $('#postcard').hidden = true; routeFromHash(false); });
   // Tapping anything but the last words (or the music) puts the ending away.
   document.addEventListener('click', (e) => {
-    if (S.ending?.isOpen && !S.playing && !e.target.closest('.e-body, .finale, #btn-music, .tracks')) S.ending.close();
+    if (S.ending?.isOpen && !S.playing && !S.mosaic?.isOpen && !e.target.closest('.e-body, .finale, #btn-music, .tracks, .mosaic, .lightbox')) S.ending.close();
   }, true);
   document.addEventListener('keydown', (e) => {
     if (e.target.closest('input, textarea')) return;
-    if (S.x?.isOpen || S.relive?.isOpen || S.sky?.isOpen || S.notes?.isOpen) return;
+    if (S.x?.isOpen || S.relive?.isOpen || S.sky?.isOpen || S.notes?.isOpen || (S.mosaic?.isOpen && $('#lightbox').hidden)) return;
     const lb = !$('#lightbox').hidden;
     if (e.key === 'Escape') {
       if (S.placing) return cancelPlacing();

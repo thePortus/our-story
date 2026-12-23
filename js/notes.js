@@ -6,7 +6,7 @@
 // a change (site.notes.merged[device] >= the change's time) the local copy is dropped.
 //
 // Keys: t:<trip> memory, title · p:<photo> memory, hide, place, date · s:<place or sky> memory · m:<id> moment · #note note
-import * as C from './crypto.js?v=a27ab9219f';
+import * as C from './crypto.js?v=e6135dbdf9';
 
 const BEGIN = '-----BEGIN MAP NOTES-----', END = '-----END MAP NOTES-----';
 const LIMIT = { memory: 20000, title: 200, note: 20000 };

@@ -2,7 +2,7 @@
 // picture and the last words (edits.yaml ending:) fade in beside everywhere we've been.
 const NONE = { top: 0, right: 0, bottom: 0, left: 0 };
 
-export function createEnding({ D, map, esc, photo, line, fc, greatCircle, km, isMobile, reduceMotion, sleep, onAgain, onClose }) {
+export function createEnding({ D, map, esc, photo, line, fc, greatCircle, km, isMobile, reduceMotion, mosaic, sleep, onAgain, onClose }) {
   const E = D.ending || {};
   const el = document.createElement('section');
   el.className = 'ending';
@@ -32,6 +32,21 @@ export function createEnding({ D, map, esc, photo, line, fc, greatCircle, km, is
     }).catch(() => {}); // no picture: the words still work
   }
 
+  // Once she's had time to read, our picture turns out to be made of all the others. A tap goes in to see them.
+  async function turnToPhotos() {
+    if (!mosaic) return;
+    const box = el.querySelector('.e-photo');
+    const [c] = await Promise.all([mosaic.small().catch(() => null), new Promise((r) => setTimeout(r, reduceMotion ? 0 : 7500))]);
+    if (!c || box.hidden || !box.isConnected) return;
+    c.className = 'e-tiles';
+    box.append(c);
+    const b = document.createElement('button');
+    b.className = 'e-closer'; b.textContent = 'look closer';
+    box.append(b);
+    void c.offsetWidth;
+    box.classList.add('tiles');
+    box.onclick = () => mosaic.open();
+  }
   // The camera for a box of [lon, lat], inside the part of the screen the words leave free. Worked out here because
   // cameraForBounds misplaces wide boxes with uneven padding on a globe. On a globe they come out a little smaller, never cut off.
   const my = (lat) => (1 - Math.log(Math.tan(Math.PI / 4 + lat * Math.PI / 360)) / Math.PI) / 2;
@@ -104,6 +119,7 @@ export function createEnding({ D, map, esc, photo, line, fc, greatCircle, km, is
     if (!(await sleep(900))) return false;
     el.classList.remove('drawing');
     el.classList.add('said');
+    turnToPhotos();
     return true;
   }
 
