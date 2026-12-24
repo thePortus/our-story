@@ -841,15 +841,22 @@ body.notes-unsaved::after { content: "This device isn't letting the map save you
 .fix-page .x { align-self: flex-start; width: 40px; height: 40px; flex: none; border-radius: 50%; border: 0; background: var(--card); box-shadow: var(--shadow); font-size: 24px; line-height: 1; }
 .fix-when { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .fix-page label { display: block; font-size: 14px; font-weight: 500; min-width: 0; }
-.fix-page input, .fix-page select { display: block; width: 100%; min-width: 0; min-height: 44px; margin-top: 4px; padding: 8px 10px; border: 1.5px solid #dccab0; border-radius: 10px; background: #fffdf8; color: var(--ink); font: 400 16px var(--sans); }
-.fix-page input:focus, .fix-page select:focus { outline: none; border-color: var(--rose); box-shadow: 0 0 0 3px rgba(196, 85, 63, .16); }
+.fix-page input { display: block; width: 100%; min-width: 0; min-height: 44px; margin-top: 4px; padding: 8px 10px; border: 1.5px solid #dccab0; border-radius: 10px; background: #fffdf8; color: var(--ink); font: 400 16px var(--sans); }
+.fix-jump { position: relative; }
+.fix-list { position: absolute; z-index: 4; left: 0; right: 0; top: calc(100% + 4px); max-height: 264px; overflow: auto; overscroll-behavior: contain; padding: 5px; border-radius: 12px; background: #fffdf8; box-shadow: var(--shadow-lg); }
+.fix-list[hidden] { display: none; }
+.fix-list button { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; width: 100%; min-height: 42px; padding: 9px 10px; border: 0; border-radius: 8px; background: none; text-align: left; font: 400 16px/1.3 var(--sans); color: var(--ink); }
+.fix-list button[aria-selected="true"], .fix-list button:hover { background: rgba(196, 85, 63, .12); }
+.fix-list small { flex: none; font-size: 13px; color: var(--ink-soft); }
+.fix-page .fix-list p { margin: 0; padding: 10px; color: var(--ink-soft); }
+.fix-page input:focus { outline: none; border-color: var(--rose); box-shadow: 0 0 0 3px rgba(196, 85, 63, .16); }
 .fix-hint { color: var(--rose-deep); font-weight: 500; } .fix-hint:empty { display: none; }
 .fix-map { flex: 1 1 auto; min-height: 240px; border-radius: 12px; overflow: hidden; box-shadow: var(--shadow); }
 .fix-page footer { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .fix-page footer button { min-height: 44px; border-radius: 999px; padding: 8px 20px; border: 1.5px solid transparent; background: none; font-weight: 600; color: var(--rose-deep); }
 .fix-page footer .fix-save { background: var(--rose-deep); color: #fff; min-width: 110px; }
 .fix-page footer .fix-cancel { border-color: currentColor; }
-@media (min-width: 721px) { .fix-where { display: flex; align-items: end; justify-content: space-between; gap: 16px; } .fix-where select { width: 300px; } }
+@media (min-width: 721px) { .fix-where { display: flex; align-items: end; justify-content: space-between; gap: 16px; } .fix-jump { width: 300px; } }
 .fix-map .maplibregl-ctrl-top-right { top: 0; } .fix-map .maplibregl-ctrl-bottom-right { bottom: 0; }
 
 /* ---------- the ending: everywhere we've been, then our picture and the last words (ending.js) */

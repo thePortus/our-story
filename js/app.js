@@ -1,17 +1,17 @@
 import * as maplibregl from '../vendor/maplibre/maplibre-gl.mjs';
-import { makeStyle } from './mapstyle.js?v=d5659b0a37';
-import * as C from './crypto.js?v=d5659b0a37';
-import { createDashboard } from './dashboard.js?v=d5659b0a37';
-import { createExtras } from './extras.js?v=d5659b0a37';
-import { createSky } from './sky.js?v=d5659b0a37';
-import { createEnding } from './ending.js?v=d5659b0a37';
-import { createMosaic } from './mosaic.js?v=d5659b0a37';
-import { createNotes } from './notes.js?v=d5659b0a37';
-import { createPhotoFix } from './fixphoto.js?v=d5659b0a37';
-import { createSearch } from './search.js?v=d5659b0a37';
-import { setupInstall } from './install.js?v=d5659b0a37';
-import { createRelive, stopsFor } from './relive.js?v=d5659b0a37';
-import { createSlideshow } from './slideshow.js?v=d5659b0a37';
+import { makeStyle } from './mapstyle.js?v=e4a6adefe0';
+import * as C from './crypto.js?v=e4a6adefe0';
+import { createDashboard } from './dashboard.js?v=e4a6adefe0';
+import { createExtras } from './extras.js?v=e4a6adefe0';
+import { createSky } from './sky.js?v=e4a6adefe0';
+import { createEnding } from './ending.js?v=e4a6adefe0';
+import { createMosaic } from './mosaic.js?v=e4a6adefe0';
+import { createNotes } from './notes.js?v=e4a6adefe0';
+import { createPhotoFix } from './fixphoto.js?v=e4a6adefe0';
+import { createSearch } from './search.js?v=e4a6adefe0';
+import { setupInstall } from './install.js?v=e4a6adefe0';
+import { createRelive, stopsFor } from './relive.js?v=e4a6adefe0';
+import { createSlideshow } from './slideshow.js?v=e4a6adefe0';
 
 // ------------------------------------------------------------------ helpers
 const $ = (s, el = document) => el.querySelector(s);
