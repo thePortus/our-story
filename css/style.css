@@ -831,7 +831,12 @@ body.notes-unsaved::after { content: "This device isn't letting the map save you
 .fix-page[hidden] { display: none; }
 .fix-page header { display: flex; align-items: center; gap: 14px; }
 .fix-page header > div { flex: 1; min-width: 0; }
-.fix-page header img { width: 84px; height: 84px; object-fit: contain; border-radius: 6px; background: rgba(120, 90, 60, .14); flex: none; }
+.fix-thumb { position: relative; flex: none; padding: 0; border: 0; border-radius: 6px; background: rgba(120, 90, 60, .14); cursor: zoom-in; }
+.fix-thumb img { display: block; width: 84px; height: 84px; object-fit: contain; border-radius: 6px; }
+.fix-thumb svg { position: absolute; right: 4px; bottom: 4px; width: 24px; height: 24px; padding: 4px; border-radius: 50%; background: rgba(40, 30, 24, .72); fill: none; stroke: #fff; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.fix-full { position: fixed; inset: 0; z-index: 5; display: grid; place-items: center; background: rgba(30, 22, 17, .94); cursor: zoom-out; animation: fadeIn .2s ease; }
+.fix-full img { width: 100vw; height: 100vh; height: 100dvh; padding: calc(8px + env(safe-area-inset-top, 0px)) 8px calc(8px + var(--safe-b)); object-fit: contain; }
+.fix-full .x { position: absolute; top: calc(12px + env(safe-area-inset-top, 0px)); right: 14px; }
 .fix-page h2 { margin: 0; font-size: 24px; font-style: italic; } .fix-page p { margin: 2px 0 0; font-size: 15px; }
 .fix-page .x { align-self: flex-start; width: 40px; height: 40px; flex: none; border-radius: 50%; border: 0; background: var(--card); box-shadow: var(--shadow); font-size: 24px; line-height: 1; }
 .fix-when { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }

@@ -1,7 +1,7 @@
 // "Fix the date or place": a page for one photo, with a date, a time and a map to put the pin on.
 // It only collects the answer; notes.js keeps it and sends it. Nothing typed or tapped here leaves the device.
 import * as maplibregl from '../vendor/maplibre/maplibre-gl.mjs';
-import { makeStyle } from './mapstyle.js?v=3461985ad0';
+import { makeStyle } from './mapstyle.js?v=d5659b0a37';
 
 const round = (x) => Math.round(x * 1e5) / 1e5;
 
@@ -36,7 +36,7 @@ export function createPhotoFix({ D, esc, media }) {
     let at = now.place, moved = false;
     const today = new Date(), max = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
     const been = placesBeen();
-    page.innerHTML = `<header><img alt="The picture you're fixing"><div><h2>Fix the date or place</h2><p>Change whichever is wrong.</p></div><button type="button" class="x" aria-label="Close without saving">×</button></header>
+    page.innerHTML = `<header><button type="button" class="fix-thumb" aria-label="See the picture full size"><img alt="The picture you're fixing"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5h5v5M10 19H5v-5M19 5l-6 6M5 19l6-6"/></svg></button><div><h2>Fix the date or place</h2><p>Change whichever is wrong.</p></div><button type="button" class="x" aria-label="Close without saving">×</button></header>
       <div class="fix-when"><label>Day<input type="date" class="fd" min="1900-01-01" max="${max}"></label><label>Time, if you know it<input type="time" class="ft"></label></div>
       <p class="fix-hint" role="status"></p>
       <div class="fix-where"><p>Tap the map where it was taken. You can drag the pin.</p>
@@ -45,6 +45,7 @@ export function createPhotoFix({ D, esc, media }) {
       <footer><button type="button" class="fix-save">Save</button><button type="button" class="fix-cancel">Cancel</button>${changed ? '<button type="button" class="fix-revert">Put back the original</button>' : ''}</footer>`;
     page.hidden = false;
     media(photo.id, 't').then((u) => { const im = q('header img'); if (im) im.src = u; }).catch(() => {});
+    q('.fix-thumb').onclick = () => enlarge(photo);
     const fd = q('.fd'), ft = q('.ft'), hint = q('.fix-hint');
     fd.value = now.date?.d || ''; ft.value = now.date?.t || '';
     const date = () => (fd.value ? { d: fd.value, t: ft.value } : null);
@@ -83,12 +84,31 @@ export function createPhotoFix({ D, esc, media }) {
     if (changed) q('.fix-revert').onclick = () => { close(); revert(); };
     q('.x').focus({ preventScroll: true }); // not the date: some phones open its picker at once
   }
+  // The whole picture over the page, to check before saving. What's been typed or pinned stays as it is underneath.
+  function enlarge(photo) {
+    const full = document.createElement('div'), im = new Image(), x = document.createElement('button');
+    full.className = 'fix-full';
+    im.alt = "The picture you're fixing, full size";
+    x.type = 'button'; x.className = 'x'; x.textContent = '×'; x.setAttribute('aria-label', 'Back to fixing it');
+    full.append(im, x);
+    full.onclick = shrink;
+    page.append(full);
+    im.src = q('.fix-thumb img').src; // the small one until the big one is here
+    media(photo.id, 'd').then((u) => { im.src = u; }).catch(() => {});
+    x.focus({ preventScroll: true });
+  }
+  function shrink() {
+    const full = q('.fix-full');
+    full?.remove();
+    if (full) q('.fix-thumb')?.focus({ preventScroll: true });
+    return !!full;
+  }
   function close() {
     map?.remove(); // give the browser its graphics memory back
     map = null;
     page.hidden = true; page.innerHTML = '';
     opener?.isConnected && opener.focus?.({ preventScroll: true });
   }
-  document.addEventListener('keydown', (e) => { if (!page.hidden && e.key === 'Escape') { e.stopImmediatePropagation(); close(); } }, true);
+  document.addEventListener('keydown', (e) => { if (!page.hidden && e.key === 'Escape') { e.stopImmediatePropagation(); shrink() || close(); } }, true);
   return { open, close, get isOpen() { return !page.hidden; } };
 }

@@ -2,7 +2,7 @@
 //
 // Every word typed has to match the start of a word somewhere in an entry. Titles count for more than places, places more
 // than dates and notes. If nothing matches, close spellings are tried.
-import { STATES } from './extras.js?v=3461985ad0';
+import { STATES } from './extras.js?v=d5659b0a37';
 
 const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
 const DAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
