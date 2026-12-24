@@ -124,6 +124,7 @@ export function createExtras({ D, S, esc, media, imgTag, hydrate, lightbox, show
     sheet.hidden = false;
     $('.x', sheet).addEventListener('click', closeSheet);
     hydrate(sheet);
+    return sheet;
   }
   function closeSheet() {
     if (sheet.hidden) return;
@@ -360,5 +361,5 @@ export function createExtras({ D, S, esc, media, imgTag, hydrate, lightbox, show
     }
   }
 
-  return { get isOpen() { return !sheet.hidden; }, milestones, openMilestone, setMoments, markTimeline, passport, surprise, enableShake, thenNow, yearPicker, yearReview, years, setupSecret, close: closeSheet };
+  return { get isOpen() { return !sheet.hidden; }, milestones, openMilestone, setMoments, markTimeline, passport, surprise, enableShake, thenNow, yearPicker, yearReview, years, setupSecret, openSheet, close: closeSheet };
 }

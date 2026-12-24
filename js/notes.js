@@ -9,7 +9,7 @@
 // writes its own side only. site.notes.mine lists the keeper's devices; every other device is hers.
 //
 // Keys: t:<trip> memory, title · p:<photo> memory, hide, place, date · s:<place or sky> memory · m:<id> moment · #note note
-import * as C from './crypto.js?v=de89f985ba';
+import * as C from './crypto.js?v=3461985ad0';
 
 const BEGIN = '-----BEGIN MAP NOTES-----', END = '-----END MAP NOTES-----';
 const LIMIT = { memory: 20000, title: 200, note: 20000 };
@@ -336,5 +336,5 @@ export function createNotes({ D, meta, key, esc, dayLong, media, onChange, go, f
     for (const [id, e] of Object.entries(E.edits)) if (id[0] === 'm') { if (e.moment.v) out.set(id.slice(2), e.moment.v); else out.delete(id.slice(2)); }
     return [...out.values()];
   }
-  return { on: !!D.site.notes, load, box, wire, open, close, setLink, allMoments, signer: (m) => (m.by === 'mine' ? who.to : who.from), get isOpen() { return !page.hidden || !!fix?.isOpen; } };
+  return { on: !!D.site.notes, to, unsent, load, box, wire, open, close, setLink, allMoments, signer: (m) => (m.by === 'mine' ? who.to : who.from), get isOpen() { return !page.hidden || !!fix?.isOpen; } };
 }

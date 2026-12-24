@@ -1,16 +1,17 @@
 import * as maplibregl from '../vendor/maplibre/maplibre-gl.mjs';
-import { makeStyle } from './mapstyle.js?v=de89f985ba';
-import * as C from './crypto.js?v=de89f985ba';
-import { createDashboard } from './dashboard.js?v=de89f985ba';
-import { createExtras } from './extras.js?v=de89f985ba';
-import { createSky } from './sky.js?v=de89f985ba';
-import { createEnding } from './ending.js?v=de89f985ba';
-import { createMosaic } from './mosaic.js?v=de89f985ba';
-import { createNotes } from './notes.js?v=de89f985ba';
-import { createPhotoFix } from './fixphoto.js?v=de89f985ba';
-import { createSearch } from './search.js?v=de89f985ba';
-import { createRelive, stopsFor } from './relive.js?v=de89f985ba';
-import { createSlideshow } from './slideshow.js?v=de89f985ba';
+import { makeStyle } from './mapstyle.js?v=3461985ad0';
+import * as C from './crypto.js?v=3461985ad0';
+import { createDashboard } from './dashboard.js?v=3461985ad0';
+import { createExtras } from './extras.js?v=3461985ad0';
+import { createSky } from './sky.js?v=3461985ad0';
+import { createEnding } from './ending.js?v=3461985ad0';
+import { createMosaic } from './mosaic.js?v=3461985ad0';
+import { createNotes } from './notes.js?v=3461985ad0';
+import { createPhotoFix } from './fixphoto.js?v=3461985ad0';
+import { createSearch } from './search.js?v=3461985ad0';
+import { setupInstall } from './install.js?v=3461985ad0';
+import { createRelive, stopsFor } from './relive.js?v=3461985ad0';
+import { createSlideshow } from './slideshow.js?v=3461985ad0';
 
 // ------------------------------------------------------------------ helpers
 const $ = (s, el = document) => el.querySelector(s);
@@ -842,6 +843,7 @@ function setupExtras() {
   $$('#xlinks [data-x]').forEach((b) => b.addEventListener('click', () => { stopPlay(); go[b.dataset.x](); }));
   if (!S.x.years.length) $('#xlinks [data-x="years"]').hidden = true;
   S.x.setupSecret($('#site-title'));
+  setupInstall({ button: $('#btn-install'), openSheet: (...a) => { stopPlay(); return S.x.openSheet(...a); }, closeSheet: () => S.x.close(), title: meta.lock_title || 'Our map', notes: S.notes, esc });
   if (S.notes.on) {
     S.notes.setLink($('#btn-yours'));
     $('#btn-yours').addEventListener('click', () => { stopPlay(); S.notes.open(); });
