@@ -1,16 +1,16 @@
 import * as maplibregl from '../vendor/maplibre/maplibre-gl.mjs';
-import { makeStyle } from './mapstyle.js?v=ad5d75a024';
-import * as C from './crypto.js?v=ad5d75a024';
-import { createDashboard } from './dashboard.js?v=ad5d75a024';
-import { createExtras } from './extras.js?v=ad5d75a024';
-import { createSky } from './sky.js?v=ad5d75a024';
-import { createEnding } from './ending.js?v=ad5d75a024';
-import { createMosaic } from './mosaic.js?v=ad5d75a024';
-import { createNotes } from './notes.js?v=ad5d75a024';
-import { createPhotoFix } from './fixphoto.js?v=ad5d75a024';
-import { createSearch } from './search.js?v=ad5d75a024';
-import { createRelive, stopsFor } from './relive.js?v=ad5d75a024';
-import { createSlideshow } from './slideshow.js?v=ad5d75a024';
+import { makeStyle } from './mapstyle.js?v=de89f985ba';
+import * as C from './crypto.js?v=de89f985ba';
+import { createDashboard } from './dashboard.js?v=de89f985ba';
+import { createExtras } from './extras.js?v=de89f985ba';
+import { createSky } from './sky.js?v=de89f985ba';
+import { createEnding } from './ending.js?v=de89f985ba';
+import { createMosaic } from './mosaic.js?v=de89f985ba';
+import { createNotes } from './notes.js?v=de89f985ba';
+import { createPhotoFix } from './fixphoto.js?v=de89f985ba';
+import { createSearch } from './search.js?v=de89f985ba';
+import { createRelive, stopsFor } from './relive.js?v=de89f985ba';
+import { createSlideshow } from './slideshow.js?v=de89f985ba';
 
 // ------------------------------------------------------------------ helpers
 const $ = (s, el = document) => el.querySelector(s);
@@ -312,7 +312,7 @@ function applyFilter(ids, label) {
 function setupSearch() {
   const leave = () => { stopPlay(); $('#otd').hidden = true; S.dash.close(); dropFound(); if (isMobile()) $('#drawer').hidden = true; };
   S.search = createSearch({ D, S, box: $('#search'), body: $('#drawer-body'), esc, imgTag, hydrate, plural, longDate, longWhen: (t) => (sameDay(t) ? `${WEEKDAYS[new Date(t.start).getDay()].slice(0, 3)}, ${t.dates}` : t.dates), go: {
-    trip: (t) => { leave(); showTrip(t); },
+    trip: (t, found) => { leave(); showTrip(t, { found }); },
     upcoming: (u) => { leave(); showTrip(tripById(u.id)); },
     ourPlace: (pl) => { leave(); showOurPlace(pl); },
     sky: (s) => { leave(); S.sky.open(s.id); },
@@ -896,7 +896,9 @@ function photoSky(p) {
   return bits.join(' · ');
 }
 
-function showTrip(t, { fly = true } = {}) {
+// `found`: the photos a search was after, shown first.
+function showTrip(t, { fly = true, found } = {}) {
+  const some = found && found.ps.length < t.ps.length ? found.ps : null;
   setActiveChip(null);
   S.current = S.seqIdx.get(t.id) ?? -1;
   updateTimeline();
@@ -921,9 +923,11 @@ function showTrip(t, { fly = true } = {}) {
         <div class="panel-btns">${showBtn(t.ps.length)}${reliveBtn(t)}${skyBtns((D.skies || []).filter((s) => s.date >= t.start.slice(0, 10) && s.date <= t.end.slice(0, 10)))}</div>
       </div>
       ${EDIT ? tripEditBox(t) : ''}
+      ${some ? `<div class="group-head"><b>${esc(found.label)}</b><span>${plural(some.length, 'photo')}</span></div><div class="gallery">${some.map(polaroid).join('')}</div>
+      <div class="group-head"><b>The whole ${t.kind === 'local' ? 'day' : 'trip'}</b><span>${plural(t.ps.length, 'photo')}</span></div>` : ''}
       <div class="gallery">${t.ps.map(polaroid).join('')}</div>
       ${navHtml(t)}`);
-    $$('.polaroid', $('#panel')).forEach((b, k) => b.addEventListener('click', () => lightbox(t.ps, k)));
+    $$('.gallery', $('#panel')).forEach((g, n) => { const ps = some && !n ? some : t.ps; $$('.polaroid', g).forEach((b, k) => b.addEventListener('click', () => lightbox(ps, k))); });
     $('[data-relive]', $('#panel'))?.addEventListener('click', () => startRelive(t));
     wireSky();
     S.notes.wire($('#panel'));

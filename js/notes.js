@@ -9,7 +9,7 @@
 // writes its own side only. site.notes.mine lists the keeper's devices; every other device is hers.
 //
 // Keys: t:<trip> memory, title · p:<photo> memory, hide, place, date · s:<place or sky> memory · m:<id> moment · #note note
-import * as C from './crypto.js?v=ad5d75a024';
+import * as C from './crypto.js?v=de89f985ba';
 
 const BEGIN = '-----BEGIN MAP NOTES-----', END = '-----END MAP NOTES-----';
 const LIMIT = { memory: 20000, title: 200, note: 20000 };

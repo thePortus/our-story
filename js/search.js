@@ -2,11 +2,11 @@
 //
 // Every word typed has to match the start of a word somewhere in an entry. Titles count for more than places, places more
 // than dates and notes. If nothing matches, close spellings are tried.
-import { STATES } from './extras.js?v=ad5d75a024';
+import { STATES } from './extras.js?v=de89f985ba';
 
 const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
 const DAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
-const GROUPS = { person: 'People', place: 'Places', trip: 'Trips', day: 'Days out', moment: 'Special moments', memory: 'Memories on photos', seen: 'Seen in photos' };
+const GROUPS = { person: 'People', place: 'Places', trip: 'Trips', day: 'Days out', moment: 'Special moments', memory: 'Memories on photos', seen: 'Other photos' };
 const FIRST = 8; // of each kind, before "Show all"
 const SMALL = new Set(['a', 'an', 'and', 'at', 'from', 'in', 'of', 'on', 'the', 'to', 'with']); // left out of a longer search
 const words = (s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f'\u2018\u2019]/g, '').toLowerCase().match(/[\p{L}\p{N}]+/gu) || [];
@@ -73,6 +73,7 @@ export function createSearch({ D, S, box, body, esc, imgTag, hydrate, plural, lo
       const local = t.kind === 'local', named = !local || t.title !== t.auto_title, when = local ? longWhen(t) : t.dates; // a day without a name goes by its date
       entries.push(entry(local ? 'day' : 'trip', named ? t.title : when, [named ? when : t.places[0], plural(t.ps.length, 'photo')].filter(Boolean).join(' · '), t.cover, () => go.trip(t), [
         [named ? 10 : 5, t.title], [7, t.subtitle, t.badges, (t.holidays || []).map((h) => h.name)], [5, spots(t.places)], [3, dateWords(t.start, t.end)], [2, t.memory, t.mine, t.note]], t.start));
+      entries[entries.length - 1].trip = t;
       days.set(t.id, entries[entries.length - 1].fields.flatMap(([, ws]) => ws));
     }
     for (const u of D.upcoming || []) entries.push(entry('trip', u.title, u.when || 'Someday', null, () => go.upcoming(u), [[10, u.title], [2, u.note, u.when]]));
@@ -87,10 +88,10 @@ export function createSearch({ D, S, box, body, esc, imgTag, hydrate, plural, lo
       entries.push(entry('place', name, [n && plural(n, 'visit'), plural(ps.length, 'photo')].filter(Boolean).join(' · '), cover(ps), () => go.place(name, ps), [[11, name.split(', ')[0]], [4, areaOf(name), areaName(areaOf(name))]], ps.length));
     }
 
-    // People: their photos on the map. The days they're in are listed under "Seen in photos".
+    // People: their photos on the map. Every trip and day they're in is listed below that (findSeen).
     for (const w of D.site.people || []) {
       const ps = D.photos.filter((p) => p.who?.includes(w.name)), on = ps.filter((p) => p.lat != null);
-      if (on.length) entries.push(entry('person', w.name, [plural(ps.length, 'photo'), plural(new Set(ps.map((p) => p.trip).filter(Boolean)).size, 'day')].join(' · '), (on.findLast((p) => p.who.length === 1) || on[on.length - 1]).id, () => go.place(w.name, on), [[14, w.name, w.also]], ps.length));
+      if (on.length) entries.push(entry('person', w.name, [plural(ps.length, 'photo'), ...['trip', 'day'].map((k) => { const n = new Set(ps.map(tripOf).filter((t) => t && (t.kind === 'local') === (k === 'day'))).size; return n && plural(n, k); })].filter(Boolean).join(' · '), (on.findLast((p) => p.who.length === 1) || on[on.length - 1]).id, () => go.place(w.name, on), [[14, w.name, w.also]], ps.length));
     }
 
     const seen = new Set();
@@ -127,30 +128,50 @@ export function createSearch({ D, S, box, body, esc, imgTag, hydrate, plural, lo
     return { list, close };
   }
 
-  // What a computer saw in the photos (ourmap/seen.py), as the days they're from. Every word has to fit a photo or the day
+  // Who and what is in the photos (ourmap/people.py and seen.py), as the trips and days they're from. Every word has to fit a photo or the day
   // it's part of ("lobster portland"), and at least one the photo. No near misses here: a guess about a guess is no help.
   const looks = new Map(), days = new Map();
+  const tripOf = (p) => { const t = S.trips.get(p.trip); return t?.located?.length ? t : null; };
   function findSeen(q) {
     const toks = tokens(q).filter((t) => !SMALL.has(t)), by = new Map();
-    const names = new Set((D.site.people || []).flatMap((w) => words(w.name))); // a name isn't the start of some other word
-    const sees = (tok, w) => single(w) === single(tok) || (tok.length > 3 && !names.has(tok) && w.startsWith(tok));
+    // A name means that person, not the same word on a sign or the start of another one.
+    const named = new Map(toks.map((t) => [t, (D.site.people || []).find((x) => words([x.name, ...(x.also || [])].join(' ')).includes(t))?.name]));
+    const sees = (tok, w) => single(w) === single(tok) || (tok.length > 3 && w.startsWith(tok));
+    const at = (p, tok) => (named.get(tok) ? (p.who?.includes(named.get(tok)) ? 0 : -1) : looks.get(p.id).findIndex((w) => sees(tok, w)));
     if (!toks.length || !toks.some((t) => t.length > 2)) return [];
     for (const p of D.photos) {
       if (!p.seen && !p.who) continue;
       if (!looks.has(p.id)) looks.set(p.id, words([p.seen, ...(p.who || []).flatMap((n) => [n, ...(D.site.people?.find((w) => w.name === n)?.also || [])])].filter(Boolean).join(' ')));
-      const ws = looks.get(p.id), left = toks.filter((t) => !ws.some((w) => sees(t, w)));
-      if (left.length === toks.length || (left.length && !left.every((t) => days.get(p.trip)?.some((w) => fits(t, w))))) continue;
-      const k = p.trip || (p.undated ? 'undated' : p.local.slice(0, 10));
+      const left = toks.filter((t) => at(p, t) < 0);
+      if (left.length === toks.length || (left.length && !left.every((t) => !named.get(t) && days.get(p.trip)?.some((w) => fits(t, w))))) continue;
+      const k = tripOf(p) || (p.undated ? 'undated' : p.local.slice(0, 10));
       if (!by.has(k)) by.set(k, []);
       by.get(k).push(p);
     }
-    return [...by.values()].sort((a, b) => b.length - a.length || b[0].t - a[0].t).map((ps) => {
+    // Only names? Then newest first, like an album of them. Otherwise the days with the most of it.
+    const people = toks.every((t) => named.get(t));
+    const whom = [...new Set(named.values())].join(' & '), told = (n) => (people ? `${plural(n, 'photo')} with ${whom}` : plural(n, 'matching photo'));
+    return [...by.values()].sort((a, b) => (people ? 0 : b.length - a.length) || b[0].t - a[0].t).map((ps) => {
       // Things come before written words in p.seen, so a picture of the thing beats a sign about it.
-      const rank = (p) => Math.max(...toks.map((t) => looks.get(p.id).findIndex((w) => sees(t, w)))), best = ps.reduce((a, b) => (rank(b) < rank(a) ? b : a));
-      const t = S.trips.get(ps[0].trip), day = ps[0].undated ? 'No date' : longDate(ps[0].local);
-      const named = t && (t.kind !== 'local' || t.title !== t.auto_title);
-      return { kind: 'seen', title: named ? t.title : day, small: [named && day, plural(ps.length, 'photo')].filter(Boolean).join(' · '), cover: best.id, open: () => go.photos(ps, best) };
+      const rank = (p) => Math.max(...toks.map((t) => at(p, t))), best = ps.reduce((a, b) => (rank(b) < rank(a) ? b : a));
+      const t = tripOf(ps[0]);
+      if (!t) return { kind: 'seen', title: ps[0].undated ? 'No date' : longDate(ps[0].local), small: told(ps.length), cover: best.id, open: () => go.photos(ps, best) };
+      const local = t.kind === 'local', named = !local || t.title !== t.auto_title, when = local ? longWhen(t) : t.dates;
+      return { kind: local ? 'day' : 'trip', trip: t, title: named ? t.title : when, small: [named && when, told(ps.length)].filter(Boolean).join(' · '), cover: best.id,
+        open: () => go.trip(t, { ps, label: people ? `With ${whom}` : `Matching “${q.trim()}”` }) };
     });
+  }
+
+  // Everything found, by kind. A trip or day counts if its words match or if a photo in it does; the ones named for it come first.
+  function results(q) {
+    const seen = findSeen(q), { list, close } = find(q, !seen.length), kinds = new Map();
+    const put = (e) => { if (!kinds.has(e.kind)) kinds.set(e.kind, []); kinds.get(e.kind).push(e); };
+    const byTrip = new Map(seen.filter((e) => e.trip).map((e) => [e.trip, e])), done = new Set();
+    for (const { e } of list) { const s = e.trip && byTrip.get(e.trip); if (s) done.add(s); put(s || e); }
+    for (const k of ['trip', 'day', 'seen']) for (const e of seen) if (e.kind === k && !done.has(e)) put(e);
+    const order = kinds.has('person') ? ['person', 'trip', 'day'] : [];
+    const keys = [...order.filter((k) => kinds.has(k)), ...[...kinds.keys()].filter((k) => !order.includes(k))];
+    return { close, seen: seen.length > 0, kinds: keys.map((k) => [k, kinds.get(k)]) };
   }
 
   // ---------------------------------------------------------------- the list
@@ -161,17 +182,15 @@ export function createSearch({ D, S, box, body, esc, imgTag, hydrate, plural, lo
     body.hidden = !!q; out.hidden = !q;
     go.heading(!!q);
     if (!q) { out.innerHTML = ''; return; }
-    const seen = findSeen(q), { list, close } = find(q, !seen.length), kinds = new Map();
-    for (const h of list) { if (!kinds.has(h.e.kind)) kinds.set(h.e.kind, []); kinds.get(h.e.kind).push(h.e); }
-    if (seen.length) kinds.set('seen', seen); // always last
+    const { kinds, close, seen } = results(q);
     hits = [];
     const row = (e) => `<button class="trip-item" data-hit="${hits.push(e) - 1}">${e.cover ? `<span class="th">${imgTag(e.cover)}</span>` : `<span class="th heart">${e.kind === 'trip' ? '★' : '♥'}</span>`}
       <span><b>${esc(e.title.length > 140 ? `${e.title.slice(0, 140)}…` : e.title)}</b><small>${esc(e.small)}</small></span></button>`;
-    out.innerHTML = kinds.size
-      ? (close ? '<p class="found-none">No exact match. These are close:</p>' : '') + [...kinds].map(([k, es]) => {
-        const n = all.has(k) || es.length <= FIRST + 1 ? es.length : FIRST;
-        return `<h3>${GROUPS[k]} <small>${es.length}</small></h3>${k === 'seen' ? '<p class="found-how">Picked out by a computer, so a few may be wrong.</p>' : ''}${es.slice(0, n).map(row).join('')}${n < es.length ? `<button class="found-more" data-all="${k}">Show all ${es.length}</button>` : ''}`;
-      }).join('')
+    out.innerHTML = kinds.length
+      ? (close ? '<p class="found-none">No exact match. These are close:</p>' : '') + kinds.map(([k, es]) => {
+        const n = all.has(k) || (seen && (k === 'trip' || k === 'day')) || es.length <= FIRST + 1 ? es.length : FIRST;
+        return `<h3>${GROUPS[k]} <small>${es.length}</small></h3>${es.slice(0, n).map(row).join('')}${n < es.length ? `<button class="found-more" data-all="${k}">Show all ${es.length}</button>` : ''}`;
+      }).join('') + (seen ? '<p class="found-how">A computer picked out who and what is in the photos, so a few may be wrong.</p>' : '')
       : `<p class="found-none">Nothing for “${esc(q)}”. Try a place, a word from a title, or a date like June 2026.</p>`;
     hydrate(out);
   }
@@ -195,5 +214,5 @@ export function createSearch({ D, S, box, body, esc, imgTag, hydrate, plural, lo
     const b = e.target.closest('.trip-item');
     if (b && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) { e.preventDefault(); e.stopPropagation(); step(b, e.key === 'ArrowDown' ? 1 : -1); }
   });
-  return { focus: () => { input.focus(); input.select(); }, clear, find: (q) => { build(); const seen = findSeen(q); return [...find(q, !seen.length).list.map((h) => `${h.e.kind}: ${h.e.title} (${h.score})`), ...seen.map((e) => `seen: ${e.title} · ${e.small}`)]; } };
+  return { focus: () => { input.focus(); input.select(); }, clear, find: (q) => { build(); return results(q).kinds.flatMap(([k, es]) => es.map((e) => `${k}: ${e.title} · ${e.small}`)); } };
 }
