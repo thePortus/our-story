@@ -820,6 +820,14 @@ body.notes-unsaved::after { content: "This device isn't letting the map save you
 .mo-card h2 { font-size: 32px; font-style: italic; } .mo-card .sig { font: 28px/1.1 var(--hand); color: var(--rose-deep); text-align: right; margin: 10px 0 0; }
 @media (max-width: 480px) { .np-moment .two { grid-template-columns: 1fr; gap: 0; } }
 .mem-edit + .mem-fix { margin-left: 18px; }
+.mem-mail { margin-top: 10px; }
+.mem-mail a { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 6px 18px; border: 1.5px solid var(--rose-deep); border-radius: 999px; color: var(--rose-deep); font-size: 15px; font-weight: 600; text-decoration: none; }
+.mem-mail a:hover { background: rgba(196, 85, 63, .1); }
+.mem-mail svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.mem-mail p { margin: 8px 0 0; font-size: 14px; line-height: 1.5; color: var(--ink-soft); overflow-wrap: anywhere; } .mem-mail p:empty { display: none; }
+.mem-mail button { border: 0; background: none; padding: 4px 0; font: inherit; font-weight: 600; color: var(--rose-deep); text-decoration: underline; }
+.lightbox .mem-mail a, .lightbox .mem-mail button, .skyview .mem-mail a, .skyview .mem-mail button { color: #f8d9c8; border-color: rgba(248, 217, 200, .6); }
+.lightbox .mem-mail p, .skyview .mem-mail p { color: #d9cdbd; }
 .np-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 10px; }
 .np-grid button { border: 0; padding: 0; background: none; text-align: center; }
 .np-grid img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 8px; background: rgba(120, 90, 60, .14); }
@@ -926,4 +934,15 @@ body.ending-on .otd { display: none; }
 @media (max-width: 720px) {
   .e-tiles { left: 6px; top: 6px; width: calc(100% - 12px); height: calc(100% - 24px); }
   .e-closer { height: 18px; font: 17px/17px var(--hand); }
+}
+/* The words and buttons under a picture get their own room: the picture gives way, never the buttons. */
+.lightbox { --lb-room: 0px; --lb-words: 0px; }
+.lightbox:has(.mem-mail) { --lb-room: 235px; }
+.lightbox:has(.mem-text) { --lb-words: 115px; }
+.lightbox:has(.mem-text ~ .mem-text) { --lb-words: 225px; }
+.lightbox:has(.mem-mail p:not(:empty)) { --lb-room: 300px; }
+.lightbox:has(.mem-mail) .lb-frame img, .lightbox:has(.mem-mail) .lb-frame video { max-height: max(26vh, calc(100dvh - var(--lb-room) - var(--lb-words))); }
+@media (max-width: 720px) {
+  .lightbox:has(.mem-mail) { --lb-room: 305px; padding: 40px 0 84px; }
+  .lightbox:has(.mem-mail p:not(:empty)) { --lb-room: 400px; }
 }

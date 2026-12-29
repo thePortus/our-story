@@ -9,7 +9,7 @@
 // writes its own side only. site.notes.mine lists the keeper's devices; every other device is hers.
 //
 // Keys: t:<trip> memory, title · p:<photo> memory, hide, place, date · s:<place or sky> memory · m:<id> moment · #note note
-import * as C from './crypto.js?v=e4a6adefe0';
+import * as C from './crypto.js?v=fc4d3c2e7e';
 
 const BEGIN = '-----BEGIN MAP NOTES-----', END = '-----END MAP NOTES-----';
 const LIMIT = { memory: 20000, title: 200, note: 20000 };
@@ -131,7 +131,40 @@ export function createNotes({ D, meta, key, esc, dayLong, media, onChange, go, f
     const [me, them] = keeper() ? [who.to, who.from] : [who.from, who.to], theirs = target(id)?.[keeper() ? 'memory' : 'mine'];
     const said = (by, words) => (words ? `<p class="mem-by">${by}</p><p class="mem-text">${esc(words)}</p>` : '');
     return `${said(them ? `${esc(them)} remembers` : 'A memory', theirs)}${said(mine || !me ? 'You remember' : `${esc(me)} remembers`, text)}
-      <button type="button" class="mem-edit">${PEN}${text ? 'Change' : 'Add your memory'}</button>${id[0] === 'p' ? `<button type="button" class="mem-fix">${PIN}Fix the date or place</button>` : ''}${pending(id) ? `<p class="mem-wait">Not sent to ${esc(to)} yet. <button type="button" class="mem-send">Send…</button></p>` : ''}`;
+      <button type="button" class="mem-edit">${PEN}${text ? 'Change' : 'Add your memory'}</button>${id[0] === 'p' ? `<button type="button" class="mem-fix">${PIN}Fix the date or place</button>` : ''}${pending(id) ? `<p class="mem-wait">Not sent to ${esc(to)} yet. <button type="button" class="mem-send">Send…</button></p>` : ''}${mailBtn(id)}`;
+  }
+  // One trip, picture, place, sky or moment as an email, written and addressed, with a link that opens it on the map.
+  // Her own mail app sends it, so nothing leaves the device until she presses send there.
+  const MAIL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v12H4zM4 7l8 6 8-6"/></svg>';
+  function letter(id) {
+    const k = id.slice(2), x = id[0] === 'm' ? allMoments().find((m) => m.id === k) : target(id);
+    if (!x) return null;
+    const sky = (D.skies || []).includes(x), t = id[0] === 'p' && trips.get(x.trip);
+    const day = id[0] === 't' ? x.dates || x.when : id[0] === 'p' ? !x.undated && dayLong(x.local.slice(0, 10)) : x.date ? dayLong(x.date) : x.when;
+    const where = id[0] === 't' ? (x.places || []).slice(0, 4).join(', ') : x.place;
+    const title = id[0] === 'p' ? `A picture from ${t?.title || x.place || day || 'our map'}` : x.title;
+    const words = id[0] === 'm' ? [[x.by === 'mine' ? who.to : who.from, x.memory]] : [[who.to, x.mine], [who.from, x.memory]];
+    const said = words.filter(([, w]) => w).map(([by, w]) => `${by ? `${by} remembers:\n` : ''}${w.length > 700 ? `${w.slice(0, 700).trimEnd()}…` : w}`);
+    const link = `${location.origin}${location.pathname}#${{ t: 'trip', p: 'photo', m: 'moment' }[id[0]] || (sky ? 'sky' : 'place')}=${encodeURIComponent(k)}`;
+    return { subject: title, body: [[title, [day, where].filter(Boolean).join(' · ')].filter(Boolean).join('\n'), x.caption, ...said, `See it on our map:\n${link}`].filter(Boolean).join('\n\n') };
+  }
+  const mailBtn = (id) => {
+    const l = who.email && letter(id);
+    return l ? `<div class="mem-mail" data-mail="${esc(id)}"><a href="mailto:${esc(who.email)}?subject=${encodeURIComponent(l.subject)}&amp;body=${encodeURIComponent(l.body.replace(/\n/g, '\r\n'))}">${MAIL}${esc(who.email_button)}</a><p role="status"></p></div>` : '';
+  };
+  // Many computers have no mail app set up, and then a mail link does nothing at all: so there's always another way.
+  function wireMail(root) {
+    for (const el of root.querySelectorAll('.mem-mail')) {
+      const say = el.querySelector('p');
+      el.querySelector('a').onclick = () => {
+        if (say.firstChild) return;
+        say.innerHTML = `Your email should open with it all written. Just press send there. <br>Nothing opened? <button type="button">Copy the message</button> and email it to <b>${esc(who.email)}</b>`;
+        say.querySelector('button').onclick = async (e) => {
+          const b = e.currentTarget;
+          try { await navigator.clipboard.writeText(letter(el.dataset.mail).body); b.textContent = 'Copied. Now paste it'; } catch { b.textContent = "This browser won't copy it"; }
+        };
+      };
+    }
   }
   const box = (id) => `<div class="mem" data-mem="${esc(id)}">${inner(id)}</div>`;
   function wire(root) {
@@ -141,6 +174,7 @@ export function createNotes({ D, meta, key, esc, dayLong, media, onChange, go, f
       el.redraw = show;
       const hook = () => {
         el.querySelector('.mem-edit')?.addEventListener('click', edit);
+        wireMail(el);
         el.querySelector('.mem-send')?.addEventListener('click', () => open());
         el.querySelector('.mem-fix')?.addEventListener('click', () => openFix(id));
         el.querySelector('.mem-back')?.addEventListener('click', () => { put(id, 'hide', false); show(); });
@@ -336,5 +370,5 @@ export function createNotes({ D, meta, key, esc, dayLong, media, onChange, go, f
     for (const [id, e] of Object.entries(E.edits)) if (id[0] === 'm') { if (e.moment.v) out.set(id.slice(2), e.moment.v); else out.delete(id.slice(2)); }
     return [...out.values()];
   }
-  return { on: !!D.site.notes, to, unsent, load, box, wire, open, close, setLink, allMoments, signer: (m) => (m.by === 'mine' ? who.to : who.from), get isOpen() { return !page.hidden || !!fix?.isOpen; } };
+  return { on: !!D.site.notes, to, unsent, load, box, wire, mailBtn, wireMail, open, close, setLink, allMoments, signer: (m) => (m.by === 'mine' ? who.to : who.from), get isOpen() { return !page.hidden || !!fix?.isOpen; } };
 }

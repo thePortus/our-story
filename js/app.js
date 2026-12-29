@@ -1,17 +1,17 @@
 import * as maplibregl from '../vendor/maplibre/maplibre-gl.mjs';
-import { makeStyle } from './mapstyle.js?v=e4a6adefe0';
-import * as C from './crypto.js?v=e4a6adefe0';
-import { createDashboard } from './dashboard.js?v=e4a6adefe0';
-import { createExtras } from './extras.js?v=e4a6adefe0';
-import { createSky } from './sky.js?v=e4a6adefe0';
-import { createEnding } from './ending.js?v=e4a6adefe0';
-import { createMosaic } from './mosaic.js?v=e4a6adefe0';
-import { createNotes } from './notes.js?v=e4a6adefe0';
-import { createPhotoFix } from './fixphoto.js?v=e4a6adefe0';
-import { createSearch } from './search.js?v=e4a6adefe0';
-import { setupInstall } from './install.js?v=e4a6adefe0';
-import { createRelive, stopsFor } from './relive.js?v=e4a6adefe0';
-import { createSlideshow } from './slideshow.js?v=e4a6adefe0';
+import { makeStyle } from './mapstyle.js?v=fc4d3c2e7e';
+import * as C from './crypto.js?v=fc4d3c2e7e';
+import { createDashboard } from './dashboard.js?v=fc4d3c2e7e';
+import { createExtras } from './extras.js?v=fc4d3c2e7e';
+import { createSky } from './sky.js?v=fc4d3c2e7e';
+import { createEnding } from './ending.js?v=fc4d3c2e7e';
+import { createMosaic } from './mosaic.js?v=fc4d3c2e7e';
+import { createNotes } from './notes.js?v=fc4d3c2e7e';
+import { createPhotoFix } from './fixphoto.js?v=fc4d3c2e7e';
+import { createSearch } from './search.js?v=fc4d3c2e7e';
+import { setupInstall } from './install.js?v=fc4d3c2e7e';
+import { createRelive, stopsFor } from './relive.js?v=fc4d3c2e7e';
+import { createSlideshow } from './slideshow.js?v=fc4d3c2e7e';
 
 // ------------------------------------------------------------------ helpers
 const $ = (s, el = document) => el.querySelector(s);
@@ -184,7 +184,7 @@ async function start(data) {
     dayLong, notes: S.notes });
   S.mosaic = createMosaic({ D, S, media, reduceMotion, picture: () => fileUrl('m/mosaic.avif', 'm/mosaic.bin', 'image/avif'),
     openPhoto: (id) => { const p = S.photos.get(id), t = p && S.trips.get(p.trip); if (p) t ? lightbox(t.ps, t.ps.indexOf(p)) : lightbox([p], 0); } });
-  S.x = createExtras({ D, S, esc, media, imgTag, hydrate, lightbox, showTrip, openSky: (id) => { stopPlay(); return S.sky.open(id); }, moments: S.notes.allMoments(), signer: S.notes.signer, music: {
+  S.x = createExtras({ D, S, esc, media, imgTag, hydrate, lightbox, showTrip, openSky: (id) => { stopPlay(); return S.sky.open(id); }, moments: S.notes.allMoments(), signer: S.notes.signer, notes: S.notes, music: {
     on: (song) => { if (song) playSong(song, { restart: true }); },
     off: (song) => { if (song && SONG.cur === song && !S.playing) stopSong(); },
   } });
@@ -1443,6 +1443,8 @@ function routeFromHash(initial) {
   if (h.has('world')) return goWorld();
   if (h.has('local')) return goLocal();
   if (h.has('place')) { const pl = (D.places || []).find((x) => x.id === h.get('place')); if (pl) return showOurPlace(pl); }
+  if (h.has('sky') && S.sky.open(h.get('sky'))) return;
+  if (h.has('moment')) { const m = S.x.milestones.find((x) => x.moment?.id === h.get('moment')); if (m) return S.x.openMilestone(m); }
   if (h.has('numbers')) return S.dash.open();
   if (!initial) goHome();
   else setActiveChip('btn-home');
