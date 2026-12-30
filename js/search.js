@@ -2,7 +2,7 @@
 //
 // Every word typed has to match the start of a word somewhere in an entry. Titles count for more than places, places more
 // than dates and notes. If nothing matches, close spellings are tried.
-import { STATES } from './extras.js?v=fc4d3c2e7e';
+import { STATES } from './extras.js?v=c45cda6e21';
 
 const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
 const DAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
@@ -140,8 +140,8 @@ export function createSearch({ D, S, box, body, esc, imgTag, hydrate, plural, lo
     const at = (p, tok) => (named.get(tok) ? (p.who?.includes(named.get(tok)) ? 0 : -1) : looks.get(p.id).findIndex((w) => sees(tok, w)));
     if (!toks.length || !toks.some((t) => t.length > 2)) return [];
     for (const p of D.photos) {
-      if (!p.seen && !p.who) continue;
-      if (!looks.has(p.id)) looks.set(p.id, words([p.seen, ...(p.who || []).flatMap((n) => [n, ...(D.site.people?.find((w) => w.name === n)?.also || [])])].filter(Boolean).join(' ')));
+      if (!p.seen && !p.who && !p.kiss) continue;
+      if (!looks.has(p.id)) looks.set(p.id, words([p.kiss && 'kiss kisses kissing', p.seen, ...(p.who || []).flatMap((n) => [n, ...(D.site.people?.find((w) => w.name === n)?.also || [])])].filter(Boolean).join(' ')));
       const left = toks.filter((t) => at(p, t) < 0);
       if (left.length === toks.length || (left.length && !left.every((t) => !named.get(t) && days.get(p.trip)?.some((w) => fits(t, w))))) continue;
       const k = tripOf(p) || (p.undated ? 'undated' : p.local.slice(0, 10));

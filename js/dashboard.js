@@ -13,7 +13,7 @@ function kmBetween(a, b) {
   return 2 * R * Math.asin(Math.sqrt(x));
 }
 
-export function createDashboard({ D, trips, esc, onFilter, openPhotos, showTrip, slideshow }) {
+export function createDashboard({ D, trips, esc, onFilter, openPhotos, showTrip, slideshow, kiss }) {
   const localLabel = D.site.local_label || 'Around home';
   const homeLabel = D.site.home_label || 'Close to home';
   const WHERE = [localLabel, `Trips in ${homeLabel}`, 'Further afield', 'No place yet'];
@@ -164,6 +164,14 @@ export function createDashboard({ D, trips, esc, onFilter, openPhotos, showTrip,
     return vals.length > 2 ? `${vals.slice(0, 2).join(', ')} +${vals.length - 2}` : vals.join(' or ');
   }
 
+  // How many are kisses: of everything, or of what's picked in the bars.
+  function kisses(F) {
+    if (!rows.some((r) => r.p.kiss)) return '';
+    const n = F.filter((r) => r.p.kiss).length;
+    return `<section class="kisses"><span class="kiss" aria-hidden="true">♥</span><p><b>${fmt(n)}</b> ${n === 1 ? 'kissing picture' : 'kissing pictures'}</p>
+      ${n ? `<div><button data-kiss>A random kiss</button>${n > 1 ? '<button data-kisses>See them all</button>' : ''}</div>` : ''}</section>`;
+  }
+
   function render() {
     const F = rows.filter((r) => pass(r));
     const st = stats(F);
@@ -183,6 +191,7 @@ export function createDashboard({ D, trips, esc, onFilter, openPhotos, showTrip,
         <div><b>${fmt(st.places)}</b><span>places · ${fmt(st.areas)} states & countries</span></div>
         <div><b>${fmt(st.miles)}</b><span>miles of trips${!filters.size && st.miles > 1000 ? ` · ${Math.round(st.miles / 249.01)}% of the way around the Earth` : ''}</span></div>
       </div>
+      ${F.length ? kisses(F) : ''}
       ${F.length ? `<div class="see-row"><button class="see" data-see>See ${filters.size ? 'these' : 'all'} ${fmt(F.length)} photos →</button>${F.length > 1 ? '<button class="see play" data-slides title="Slideshow"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg><span>Slideshow</span></button>' : ''}</div>` : ''}
       <section class="facts">${facts(F).map((f, i) => `<button class="fact" data-fact="${i}"${f.act ? '' : ' disabled'}><span>${esc(f.k)}</span><b>${esc(f.v)}</b><small>${esc(f.s)}</small></button>`).join('')}</section>
       <div class="grid">${DIMS.map((d) => chart(d, F)).join('')}</div>`;
@@ -201,6 +210,8 @@ export function createDashboard({ D, trips, esc, onFilter, openPhotos, showTrip,
       b.dataset.clear === '*' ? filters.clear() : filters.delete(b.dataset.clear);
       update();
     }));
+    el.querySelector('[data-kiss]')?.addEventListener('click', () => kiss(F.map((r) => r.p)));
+    el.querySelector('[data-kisses]')?.addEventListener('click', () => openPhotos(F.filter((r) => r.p.kiss).map((r) => r.p)));
     el.querySelector('[data-see]')?.addEventListener('click', () => openPhotos(F.map((r) => r.p)));
     el.querySelector('[data-slides]')?.addEventListener('click', () => slideshow(F.map((r) => r.p),
       filters.size ? [...filters].map(([k, set]) => pillText(DIMS.find((d) => d.key === k), set)).join(' · ') : 'All of it'));

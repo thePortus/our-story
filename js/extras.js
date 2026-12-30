@@ -175,32 +175,36 @@ export function createExtras({ D, S, esc, media, imgTag, hydrate, lightbox, show
 
   // ---------------------------------------------------------------- surprise me
   let lastSurprise = null;
-  function surprise() {
-    const pool = dated.filter(still);
+  const surprise = () => draw(dated.filter(still), surprise);
+  // The same, from the kisses only: all of them, or the ones the numbers are filtered to.
+  const kiss = (from = D.photos) => draw(from.filter((p) => p.kiss), () => kiss(from));
+  let again = surprise;
+  function draw(pool, next) {
     if (!pool.length) return;
+    again = next;
     let p;
-    for (let k = 0; k < 6; k++) { p = pool[Math.floor(Math.random() * pool.length)]; if (p.local.slice(0, 10) !== lastSurprise) break; }
-    lastSurprise = p.local.slice(0, 10);
+    for (let k = 0; k < 6; k++) { p = pool[Math.floor(Math.random() * pool.length)]; if (p.id !== lastSurprise?.id && (p.undated || p.local.slice(0, 10) !== lastSurprise?.local.slice(0, 10))) break; }
+    lastSurprise = p;
     const t = S.trips.get(p.trip);
     const yrs = Math.floor((Date.now() - p.t * 1000) / (365.25 * 864e5));
     const mos = Math.floor((Date.now() - p.t * 1000) / (30.44 * 864e5));
-    const ago = yrs >= 1 ? `${yrs} ${yrs === 1 ? 'year' : 'years'} ago` : mos >= 1 ? `${mos} ${mos === 1 ? 'month' : 'months'} ago` : 'just recently';
-    const sameDay = dated.filter((q) => q.local.slice(0, 10) === p.local.slice(0, 10));
+    const ago = p.undated ? 'Some time ago' : yrs >= 1 ? `${yrs} ${yrs === 1 ? 'year' : 'years'} ago` : mos >= 1 ? `${mos} ${mos === 1 ? 'month' : 'months'} ago` : 'just recently';
+    const sameDay = p.undated ? [] : dated.filter((q) => q.local.slice(0, 10) === p.local.slice(0, 10));
     openSheet('surprise', `<figure class="sp-card" style="--r:${(Math.random() * 4 - 2).toFixed(1)}deg">
-        <div class="sp-ph">${imgTag(p.id, 'd')}</div>
-        <figcaption><p class="eyebrow">${esc(ago)}</p><h2>${esc(dayLong(p.local))}</h2>
+        <div class="sp-ph">${imgTag(p.id, 'd')}${p.kiss ? '<span class="kiss" role="img" aria-label="A kiss">♥</span>' : ''}</div>
+        <figcaption><p class="eyebrow">${esc(ago)}</p><h2>${p.undated ? 'Date unknown' : esc(dayLong(p.local))}</h2>
         <p>${esc(p.place || 'Somewhere')}${t ? ` · ${esc(t.title)}` : ''}</p>${p.caption ? `<p class="cap">${esc(p.caption)}</p>` : ''}</figcaption>
       </figure>
-      <div class="sp-acts"><button class="again">🎲 Another one</button>${sameDay.length > 1 ? `<button class="day">See that whole day (${sameDay.length})</button>` : ''}${t ? '<button class="trip">Go there on the map</button>' : ''}</div>
+      <div class="sp-acts"><button class="again">${next === surprise ? '🎲 Another one' : '♥ Another kiss'}</button>${sameDay.length > 1 ? `<button class="day">See that whole day (${sameDay.length})</button>` : ''}${t ? '<button class="trip">Go there on the map</button>' : ''}</div>
       <p class="sp-hint">${matchMedia('(pointer: coarse)').matches ? 'Shake your phone for another.' : 'Press space for another.'}</p>`);
-    $('.again', sheet).addEventListener('click', surprise);
+    $('.again', sheet).addEventListener('click', next);
     $('.day', sheet)?.addEventListener('click', () => { closeSheet(); lightbox(sameDay, sameDay.indexOf(p)); });
-    $('.trip', sheet)?.addEventListener('click', () => { closeSheet(); showTrip(t); });
+    $('.trip', sheet)?.addEventListener('click', () => { closeSheet(); S.dash?.close(); showTrip(t); });
     sheet.onkeydown = null;
   }
   document.addEventListener('keydown', (e) => {
     if (sheet.hidden || !sheet.classList.contains('surprise')) return;
-    if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); surprise(); }
+    if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); again(); }
   }, true);
   // Shake to surprise (iOS asks once, on the first tap of the button).
   let shakeOn = false, lastShake = 0, jolts = [];
@@ -214,7 +218,7 @@ export function createExtras({ D, S, esc, media, imgTag, hydrate, lightbox, show
       const g = Math.hypot(a.x || 0, a.y || 0, a.z || 0);
       const now = Date.now();
       if (g > 24) jolts = [...jolts.filter((t) => now - t < 900), now];
-      if (jolts.length >= 3 && now - lastShake > 1500) { lastShake = now; jolts = []; surprise(); }
+      if (jolts.length >= 3 && now - lastShake > 1500) { lastShake = now; jolts = []; (sheet.hidden || !sheet.classList.contains('surprise') ? surprise : again)(); }
     });
   }
 
@@ -362,5 +366,5 @@ export function createExtras({ D, S, esc, media, imgTag, hydrate, lightbox, show
     }
   }
 
-  return { get isOpen() { return !sheet.hidden; }, milestones, openMilestone, setMoments, markTimeline, passport, surprise, enableShake, thenNow, yearPicker, yearReview, years, setupSecret, openSheet, close: closeSheet };
+  return { get isOpen() { return !sheet.hidden; }, milestones, openMilestone, setMoments, markTimeline, passport, surprise, kiss, enableShake, thenNow, yearPicker, yearReview, years, setupSecret, openSheet, close: closeSheet };
 }

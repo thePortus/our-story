@@ -1,17 +1,17 @@
 import * as maplibregl from '../vendor/maplibre/maplibre-gl.mjs';
-import { makeStyle } from './mapstyle.js?v=fc4d3c2e7e';
-import * as C from './crypto.js?v=fc4d3c2e7e';
-import { createDashboard } from './dashboard.js?v=fc4d3c2e7e';
-import { createExtras } from './extras.js?v=fc4d3c2e7e';
-import { createSky } from './sky.js?v=fc4d3c2e7e';
-import { createEnding } from './ending.js?v=fc4d3c2e7e';
-import { createMosaic } from './mosaic.js?v=fc4d3c2e7e';
-import { createNotes } from './notes.js?v=fc4d3c2e7e';
-import { createPhotoFix } from './fixphoto.js?v=fc4d3c2e7e';
-import { createSearch } from './search.js?v=fc4d3c2e7e';
-import { setupInstall } from './install.js?v=fc4d3c2e7e';
-import { createRelive, stopsFor } from './relive.js?v=fc4d3c2e7e';
-import { createSlideshow } from './slideshow.js?v=fc4d3c2e7e';
+import { makeStyle } from './mapstyle.js?v=c45cda6e21';
+import * as C from './crypto.js?v=c45cda6e21';
+import { createDashboard } from './dashboard.js?v=c45cda6e21';
+import { createExtras } from './extras.js?v=c45cda6e21';
+import { createSky } from './sky.js?v=c45cda6e21';
+import { createEnding } from './ending.js?v=c45cda6e21';
+import { createMosaic } from './mosaic.js?v=c45cda6e21';
+import { createNotes } from './notes.js?v=c45cda6e21';
+import { createPhotoFix } from './fixphoto.js?v=c45cda6e21';
+import { createSearch } from './search.js?v=c45cda6e21';
+import { setupInstall } from './install.js?v=c45cda6e21';
+import { createRelive, stopsFor } from './relive.js?v=c45cda6e21';
+import { createSlideshow } from './slideshow.js?v=c45cda6e21';
 
 // ------------------------------------------------------------------ helpers
 const $ = (s, el = document) => el.querySelector(s);
@@ -194,7 +194,7 @@ async function start(data) {
   wireUI();
   if (EDIT) setupEdit();
   initMap();
-  S.dash = createDashboard({ D, trips: S.trips, esc, onFilter: (ids, label) => { S.found = false; applyFilter(ids, label); }, showTrip: (t) => { S.dash.close(); showTrip(t); },
+  S.dash = createDashboard({ D, trips: S.trips, esc, onFilter: (ids, label) => { S.found = false; applyFilter(ids, label); }, showTrip: (t) => { S.dash.close(); showTrip(t); }, kiss: (ps) => S.x.kiss(ps),
     openPhotos: (ps) => { const list = [...ps].sort((a, b) => a.t - b.t); lightbox(list, 0); },
     slideshow: (ps, title) => slideshow(ps, { title, eyebrow: 'Our numbers', song: songFor(null) }) });
   S.show = createSlideshow({ media, clipUrl, esc, trips: S.trips, music: {
@@ -821,7 +821,7 @@ function wireSky() { $$('[data-sky]', $('#panel')).forEach((b) => b.addEventList
 const showBtn = (n) => (n > 1 ? `<button class="btn-show" data-show><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>Slideshow</button>` : '');
 function wireShow(ps, m) { $('[data-show]', $('#panel'))?.addEventListener('click', () => slideshow(ps, m)); }
 
-const polaroid = (p) => `<button class="polaroid" data-pid="${p.id}" style="--r:${rot(p.id)}deg"><div class="ph">${imgTag(p.id)}</div>${p.video ? `<span class="v">${p.clip ? '▶ play' : 'video'}</span>` : ''}<span class="d">${p.undated ? '?' : shortDate(p.local)}</span></button>`;
+const polaroid = (p) => `<button class="polaroid" data-pid="${p.id}" style="--r:${rot(p.id)}deg"><div class="ph">${imgTag(p.id)}</div>${p.kiss ? '<span class="kiss" role="img" aria-label="A kiss">♥</span>' : ''}${p.video ? `<span class="v">${p.clip ? '▶ play' : 'video'}</span>` : ''}<span class="d">${p.undated ? '?' : shortDate(p.local)}</span></button>`;
 
 // ------------------------------------------------------------------ little extras (weather, sky, holidays, facts)
 const WX = (c) => c == null ? '' : c === 0 ? 'Clear' : c <= 2 ? 'Partly cloudy' : c === 3 ? 'Cloudy' : c <= 48 ? 'Foggy'
@@ -838,8 +838,9 @@ function weatherLine(t) {
   return `${WXI(wet || snow ? Math.max(...w.map((d) => d.code)) : typical.code)} ${lo}–${hi}°${snow ? `, snow on ${snow} ${snow === 1 ? 'day' : 'days'}` : wet ? `, rain on ${wet} ${wet === 1 ? 'day' : 'days'}` : ', dry'}`;
 }
 function setupExtras() {
-  const go = { surprise: () => { S.x.enableShake(); S.x.surprise(); }, passport: () => S.x.passport(), years: () => S.x.yearPicker(), thennow: () => S.x.thenNow(), mosaic: () => S.mosaic.open() };
+  const go = { surprise: () => { S.x.enableShake(); S.x.surprise(); }, kiss: () => { S.x.enableShake(); S.x.kiss(); }, passport: () => S.x.passport(), years: () => S.x.yearPicker(), thennow: () => S.x.thenNow(), mosaic: () => S.mosaic.open() };
   $('#xlinks [data-x="mosaic"]').hidden = !S.mosaic;
+  $('#xlinks [data-x="kiss"]').hidden = !D.photos.some((p) => p.kiss);
   $$('#xlinks [data-x]').forEach((b) => b.addEventListener('click', () => { stopPlay(); go[b.dataset.x](); }));
   if (!S.x.years.length) $('#xlinks [data-x="years"]').hidden = true;
   S.x.setupSecret($('#site-title'));
@@ -999,6 +1000,7 @@ function renderLB() {
     clipUrl(p.id).then((u) => { if (LB.list[LB.i] === p) { clip.src = u; clip.play().catch(() => {}); } });
   }
   $('.lb-video').hidden = !p.video || !!p.clip;
+  $('.lb-frame .kiss').hidden = !p.kiss;
   const t = S.trips.get(p.trip);
   const where = p.place ? `${esc(p.place)}${p.approx ? ' <span title="Placed from the timeline or a nearby photo">(approx.)</span>' : ''}` : 'somewhere';
   $('#lb-cap').innerHTML = `${p.caption ? `<div class="cap">${esc(p.caption)}</div>` : ''}
@@ -1514,6 +1516,7 @@ function wireUI() {
     else if (e.key === 'm' && !$('#btn-music').hidden) $('#btn-music').click();
     else if (e.key === 't') $('#btn-list').click();
     else if (e.key === 's') { stopPlay(); S.x.surprise(); }
+    else if (e.key === 'k') { stopPlay(); S.x.kiss(); }
     else if (e.key === 'ArrowRight' && S.current < S.seq.length - 1) { stopPlay(); showTrip(S.seq[S.current + 1]); }
     else if (e.key === 'ArrowLeft' && S.current > 0) { stopPlay(); showTrip(S.seq[S.current - 1]); }
   });

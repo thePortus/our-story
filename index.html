@@ -18,7 +18,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600&family=Figtree:wght@400;500;600&family=Fraunces:ital,opsz,wght,SOFT@0,9..144,400..700,100;1,9..144,400..600,100&display=swap">
   <link rel="stylesheet" href="vendor/maplibre/maplibre-gl.css">
-  <link rel="stylesheet" href="css/style.css?v=fc4d3c2e7e">
+  <link rel="stylesheet" href="css/style.css?v=c45cda6e21">
 </head>
 <body>
   <!-- Lock screen (the only part readable without the passphrase) -->
@@ -47,7 +47,7 @@
       <p id="site-stats" class="stats"></p>
       <button id="btn-note" class="note-link" hidden>♥ a note for you</button>
       <button id="btn-search" class="search-btn" title="Search (/)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg>Search our story</button>
-      <p id="xlinks" class="xlinks"><button data-x="surprise" title="A random memory (S)">🎲 Surprise me</button><button data-x="passport">Passport</button><button data-x="years">Year in review</button><button data-x="thennow">Then &amp; now</button><button data-x="mosaic" hidden>Photo of photos</button><button id="btn-install" hidden>Add to home screen</button><button id="btn-yours" class="yours" hidden>Your side</button></p>
+      <p id="xlinks" class="xlinks"><button data-x="surprise" title="A random memory (S)">🎲 Surprise me</button><button data-x="kiss" title="A random kiss (K)" hidden>♥ A random kiss</button><button data-x="passport">Passport</button><button data-x="years">Year in review</button><button data-x="thennow">Then &amp; now</button><button data-x="mosaic" hidden>Photo of photos</button><button id="btn-install" hidden>Add to home screen</button><button id="btn-yours" class="yours" hidden>Your side</button></p>
     </header>
 
     <nav class="controls" aria-label="Map views">
@@ -116,12 +116,12 @@
     <button id="lb-show" class="lb-show" title="Slideshow from here (P)"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>Slideshow</button>
     <button class="lb-nav prev" aria-label="Previous photo">‹</button>
     <figure>
-      <div class="lb-frame"><img id="lb-img" alt=""><video id="lb-clip" controls playsinline preload="metadata" hidden></video><span class="lb-video" hidden>video · still frame</span></div>
+      <div class="lb-frame"><img id="lb-img" alt=""><video id="lb-clip" controls playsinline preload="metadata" hidden></video><span class="kiss" role="img" aria-label="A kiss" hidden>♥</span><span class="lb-video" hidden>video · still frame</span></div>
       <figcaption id="lb-cap"></figcaption>
     </figure>
     <button class="lb-nav next" aria-label="Next photo">›</button>
   </div>
 
-  <script type="module" src="js/app.js?v=fc4d3c2e7e"></script>
+  <script type="module" src="js/app.js?v=c45cda6e21"></script>
 </body>
 </html>

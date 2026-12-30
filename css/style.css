@@ -946,3 +946,19 @@ body.ending-on .otd { display: none; }
   .lightbox:has(.mem-mail) { --lb-room: 305px; padding: 40px 0 84px; }
   .lightbox:has(.mem-mail p:not(:empty)) { --lb-room: 400px; }
 }
+
+/* Kisses: a tiny heart on the picture, and their own line in the numbers. */
+.kiss { color: var(--rose); line-height: 1; pointer-events: none; }
+.polaroid .kiss { position: absolute; right: 6px; bottom: 5px; font-size: 13px; }
+.lb-frame .kiss, .sp-ph .kiss { position: absolute; right: 18px; bottom: 19px; font-size: 24px; text-shadow: 0 0 3px #fffaf0, 0 0 3px #fffaf0, 0 1px 6px rgba(0,0,0,.35); }
+.lb-frame .kiss[hidden] { display: none; }
+.sp-ph { position: relative; }
+.sp-ph .kiss { right: 9px; bottom: 9px; }
+.dash .kisses { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; background: var(--card); border-radius: 10px; padding: 12px 14px; margin: 0 0 12px; box-shadow: 0 1px 3px rgba(58,46,39,.12); }
+.dash .kisses .kiss { font-size: 28px; }
+.dash .kisses p { margin: 0; flex: 1 1 170px; font-size: 14px; }
+.dash .kisses b { font: 600 24px/1.05 var(--serif); font-variant-numeric: tabular-nums; margin-right: 3px; }
+.dash .kisses div { display: flex; flex-wrap: wrap; gap: 8px; }
+.dash .kisses button { border: 0; border-radius: 999px; padding: 9px 15px; background: rgba(60,40,20,.08); color: var(--ink); font-size: 14px; font-weight: 500; }
+.dash .kisses [data-kiss] { background: var(--rose); color: #fff; }
+@media (max-width: 720px) { .polaroid .kiss { bottom: 2px; right: 5px; font-size: 12px; } }
